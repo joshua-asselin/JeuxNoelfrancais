@@ -431,7 +431,6 @@
             }
         };
 
-        // Chargement initial immédiat + écoute en temps réel
         window.refreshLeaderboardNow();
         onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
             applySnapshotEntries(snapshot);
@@ -443,7 +442,6 @@
             }
         });
 
-        // Vérification de la connexion Google obligatoire
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
             const gate = document.getElementById('auth-gate');
@@ -473,7 +471,6 @@
             renderLeaderboardUI();
         });
 
-        // Mise à jour du score du joueur dans classement_jeu2 (conserve son meilleur record)
         window.savePlayerScoreToDB = async function(playerName, finalScore, finalGifts, finalDurationSec) {
             const statusEl = document.getElementById('save-status-msg');
             const rankBanner = document.getElementById('player-rank-banner');

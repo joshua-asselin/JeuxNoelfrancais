@@ -21,7 +21,6 @@
             font-family: 'Fredoka', sans-serif;
         }
 
-        /* Animations dopamine */
         @keyframes popScale {
             0% { transform: scale(0.8); opacity: 0; }
             60% { transform: scale(1.06); opacity: 1; }
@@ -306,10 +305,9 @@
             </div>
         </div>
 
-        <!-- MODALE CLASSEMENT MONDIAL TOP 50 (EN TEMPS RÉEL) -->
+        <!-- MODALE CLASSEMENT MONDIAL TOP 50 -->
         <div id="overlay-leaderboard" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-40">
             <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl animate-pop overflow-hidden">
-                <!-- En-tête modale -->
                 <div class="px-5 py-4 bg-slate-800 border-b border-slate-700 flex items-center justify-between shrink-0">
                     <div class="flex items-center gap-2.5">
                         <span class="text-2xl sm:text-3xl">🏆</span>
@@ -328,12 +326,10 @@
                     </div>
                 </div>
 
-                <!-- Tableau défilant des 50 meilleures places -->
                 <div class="p-4 overflow-y-auto flex-1 space-y-2" id="leaderboard-list">
                     <div class="text-center text-slate-400 py-8 font-bold">Chargement du classement en direct...</div>
                 </div>
 
-                <!-- Pied de modale -->
                 <div class="px-5 py-3 bg-slate-800/80 border-t border-slate-700 flex items-center justify-between text-xs text-slate-400 shrink-0">
                     <span id="leaderboard-count">0 / 50 places occupées</span>
                     <button onclick="closeLeaderboard()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-1.5 rounded-xl cursor-pointer">
@@ -344,7 +340,7 @@
         </div>
     </main>
 
-<!-- SCRIPT FIREBASE AUTH + CLASSEMENT TOP 50 VIA API REST HTTPS (COMPATIBLE RÉSEAU SCOLAIRE) -->
+    <!-- SCRIPT FIREBASE AUTH + CLASSEMENT TOP 50 VIA API REST HTTPS -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -416,7 +412,7 @@
             };
         }
 
-    window.refreshLeaderboardNow = async function() {
+        window.refreshLeaderboardNow = async function() {
             const listEl = document.getElementById('leaderboard-list');
             try {
                 const headers = {};
@@ -456,6 +452,126 @@
                 window.refreshLeaderboardNow();
             }
         }, 2000);
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            const gate = document.getElementById('auth-gate');
+            const pill = document.getElementById('user-pill');
+            const userDisplay = document.getElementById('user-display');
+
+            if (user) {
+                if (gate) gate.classList.add('hidden');
+                const googleName = user.displayName || user.email || "Pilote";
+                if (userDisplay) userDisplay.textContent = googleName;
+                if (pill) {
+                    pill.classList.remove('hidden');
+                    pill.classList.add('flex');
+                }
+                const nameInput = document.getElementById('player-name-input');
+                if (nameInput && !nameInput.value) {
+                    nameInput.value = googleName.slice(0, 18);
+                }
+                window.refreshLeaderboardNow();
+            } else {
+                if (gate) gate.classList.remove('hidden');
+                if (pill) {
+                    pill.classList.add('hidden');
+                    pill.classList.remove('flex');
+                }
+            }
+            renderLeaderboardUI();
+        });
+
+        window.savePlayerScoreToDB = async function(playerName, finalScore, finalGifts, finalDurationSec) {
+            const statusEl = document.getElementById('save-status-msg');
+            const rankBanner = document.getElementById('player-rank-banner');
+            const rankVal = document.getElementById('player-rank-value');
+
+            try {
+                if (!currentUser) {
+                    if (statusEl) statusEl.textContent = "Connecte-toi avec Google pour enregistrer ton score.";
+                    return;
+                }
+
+                const uid = currentUser.uid;
+                let bestScore = Math.floor(Number(finalScore) || 0);
+                let bestGifts = Math.floor(Number(finalGifts) || 0);
+                let bestDuration = Math.floor(Number(finalDurationSec) || 0);
+                let isNewRecord = true;
+
+                const existingInMem = top50Players.find(p => p.id === uid);
+                if (existingInMem && (existingInMem.score || 0) >= bestScore) {
+                    bestScore = existingInMem.score;
+                    bestGifts = existingInMem.gifts || bestGifts;
+                    bestDuration = existingInMem.durationSec !== undefined ? existingInMem.durationSec : bestDuration;
+                    isNewRecord = false;
+                }
+
+                const others = top50Players.filter(p => p.id !== uid);
+                others.push({
+                    id: uid,
+                    uid: uid,
+                    name: playerName,
+                    score: bestScore,
+                    gifts: bestGifts,
+                    durationSec: bestDuration,
+                    updated: Date.now()
+                });
+                others.sort((a, b) => (b.score - a.score) || (b.gifts - a.gifts));
+                top50Players = others.slice(0, 50);
+                renderLeaderboardUI();
+
+                const instantRank = top50Players.findIndex(p => p.id === uid);
+                if (instantRank !== -1 && rankBanner && rankVal) {
+                    rankVal.textContent = `#${instantRank + 1} sur 50`;
+                    rankBanner.classList.remove('hidden');
+                }
+                if (statusEl) {
+                    statusEl.textContent = isNewRecord
+                        ? `🎉 Nouveau record enregistré pour ${playerName} !`
+                        : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
+                }
+
+                const token = await currentUser.getIdToken();
+                const patchRes = await fetch(`${FIRESTORE_REST_BASE}/${uid}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fields: {
+                            uid: { stringValue: String(uid) },
+                            name: { stringValue: String(playerName) },
+                            score: { integerValue: String(bestScore) },
+                            gifts: { integerValue: String(bestGifts) },
+                            durationSec: { integerValue: String(bestDuration) },
+                            updated: { integerValue: String(Date.now()) }
+                        }
+                    })
+                });
+
+                if (!patchRes.ok) {
+                    const patchData = await patchRes.json();
+                    throw new Error(patchData.error?.message || `HTTP ${patchRes.status}`);
+                }
+
+                window.refreshLeaderboardNow();
+            } catch (err) {
+                console.error("Erreur lors de la sauvegarde du score :", err);
+                if (statusEl) statusEl.textContent = "Erreur sauvegarde : " + err.message;
+            }
+        };
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, function(m) {
+                if (m === '&') return String.fromCharCode(38) + 'amp;';
+                if (m === '<') return String.fromCharCode(38) + 'lt;';
+                if (m === '>') return String.fromCharCode(38) + 'gt;';
+                if (m === '"') return String.fromCharCode(38) + 'quot;';
+                return String.fromCharCode(38) + '#39;';
+            });
+        }
 
         function renderLeaderboardUI() {
             const listEl = document.getElementById('leaderboard-list');

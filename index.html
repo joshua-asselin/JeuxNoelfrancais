@@ -416,7 +416,7 @@
             };
         }
 
-        window.refreshLeaderboardNow = async function() {
+    window.refreshLeaderboardNow = async function() {
             const listEl = document.getElementById('leaderboard-list');
             try {
                 const headers = {};
@@ -424,7 +424,10 @@
                     const token = await currentUser.getIdToken();
                     headers['Authorization'] = `Bearer ${token}`;
                 }
-                const res = await fetch(`${FIRESTORE_REST_BASE}?pageSize=100`, { headers });
+                const res = await fetch(`${FIRESTORE_REST_BASE}?pageSize=100&_t=${Date.now()}`, {
+                    headers,
+                    cache: 'no-store'
+                });
                 const data = await res.json();
                 if (!res.ok) {
                     throw new Error(data.error?.message || `HTTP ${res.status}`);
@@ -440,7 +443,7 @@
                 renderLeaderboardUI();
             } catch (error) {
                 console.error("Erreur de lecture du classement :", error);
-                if (listEl) {
+                if (listEl && top50Players.length === 0) {
                     listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur classement : ${escapeHTML(error.message)}</div>`;
                 }
             }
@@ -452,124 +455,7 @@
             if (modal && !modal.classList.contains('hidden')) {
                 window.refreshLeaderboardNow();
             }
-        }, 8000);
-
-        onAuthStateChanged(auth, (user) => {
-            currentUser = user;
-            const gate = document.getElementById('auth-gate');
-            const pill = document.getElementById('user-pill');
-            const userDisplay = document.getElementById('user-display');
-
-            if (user) {
-                if (gate) gate.classList.add('hidden');
-                const googleName = user.displayName || user.email || "Pilote";
-                if (userDisplay) userDisplay.textContent = googleName;
-                if (pill) {
-                    pill.classList.remove('hidden');
-                    pill.classList.add('flex');
-                }
-                const nameInput = document.getElementById('player-name-input');
-                if (nameInput && !nameInput.value) {
-                    nameInput.value = googleName.slice(0, 18);
-                }
-                window.refreshLeaderboardNow();
-            } else {
-                if (gate) gate.classList.remove('hidden');
-                if (pill) {
-                    pill.classList.add('hidden');
-                    pill.classList.remove('flex');
-                }
-            }
-            renderLeaderboardUI();
-        });
-
-        window.savePlayerScoreToDB = async function(playerName, finalScore, finalGifts, finalDurationSec) {
-            const statusEl = document.getElementById('save-status-msg');
-            const rankBanner = document.getElementById('player-rank-banner');
-            const rankVal = document.getElementById('player-rank-value');
-
-            try {
-                if (!currentUser) {
-                    if (statusEl) statusEl.textContent = "Connecte-toi avec Google pour enregistrer ton score.";
-                    return;
-                }
-
-                if (statusEl) statusEl.textContent = "Enregistrement du score...";
-
-                const uid = currentUser.uid;
-                const token = await currentUser.getIdToken();
-                const docUrl = `${FIRESTORE_REST_BASE}/${uid}`;
-
-                let bestScore = Math.floor(Number(finalScore) || 0);
-                let bestGifts = Math.floor(Number(finalGifts) || 0);
-                let bestDuration = Math.floor(Number(finalDurationSec) || 0);
-                let isNewRecord = true;
-
-                const getRes = await fetch(docUrl, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (getRes.ok) {
-                    const existingDoc = await getRes.json();
-                    const prev = parseFirestoreDoc(existingDoc);
-                    if ((prev.score || 0) >= bestScore) {
-                        bestScore = prev.score;
-                        bestGifts = prev.gifts || bestGifts;
-                        bestDuration = prev.durationSec !== undefined ? prev.durationSec : bestDuration;
-                        isNewRecord = false;
-                    }
-                }
-
-                const patchRes = await fetch(docUrl, {
-                    method: 'PATCH',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        fields: {
-                            uid: { stringValue: String(uid) },
-                            name: { stringValue: String(playerName) },
-                            score: { integerValue: String(bestScore) },
-                            gifts: { integerValue: String(bestGifts) },
-                            durationSec: { integerValue: String(bestDuration) },
-                            updated: { integerValue: String(Date.now()) }
-                        }
-                    })
-                });
-
-                const patchData = await patchRes.json();
-                if (!patchRes.ok) {
-                    throw new Error(patchData.error?.message || `HTTP ${patchRes.status}`);
-                }
-
-                await window.refreshLeaderboardNow();
-
-                if (statusEl) {
-                    statusEl.textContent = isNewRecord
-                        ? `🎉 Nouveau record enregistré pour ${playerName} !`
-                        : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
-                }
-
-                const rankIndex = top50Players.findIndex(p => p.id === uid);
-                if (rankIndex !== -1 && rankBanner && rankVal) {
-                    rankVal.textContent = `#${rankIndex + 1} sur 50`;
-                    rankBanner.classList.remove('hidden');
-                }
-            } catch (err) {
-                console.error("Erreur lors de la sauvegarde du score :", err);
-                if (statusEl) statusEl.textContent = "Erreur sauvegarde : " + err.message;
-            }
-        };
-
-        function escapeHTML(str) {
-            return String(str).replace(/[&<>"']/g, function(m) {
-                if (m === '&') return String.fromCharCode(38) + 'amp;';
-                if (m === '<') return String.fromCharCode(38) + 'lt;';
-                if (m === '>') return String.fromCharCode(38) + 'gt;';
-                if (m === '"') return String.fromCharCode(38) + 'quot;';
-                return String.fromCharCode(38) + '#39;';
-            });
-        }
+        }, 2000);
 
         function renderLeaderboardUI() {
             const listEl = document.getElementById('leaderboard-list');

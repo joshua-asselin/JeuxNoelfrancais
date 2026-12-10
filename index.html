@@ -420,7 +420,7 @@
                     const token = await currentUser.getIdToken();
                     headers['Authorization'] = `Bearer ${token}`;
                 }
-               const res = await fetch(`${FIRESTORE_REST_BASE}?pageSize=100&_t=${Date.now()}`, {
+               const res = await fetch(`${FIRESTORE_REST_BASE}?pageSize=100`, {
                     headers,
                     cache: 'no-store'
                 });

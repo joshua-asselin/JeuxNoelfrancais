@@ -344,11 +344,10 @@
         </div>
     </main>
 
-    <!-- SCRIPT FIREBASE FIRESTORE POUR CONNEXION GOOGLE + CLASSEMENT TOP 50 EN TEMPS RÉEL (projet-histoire-af152 -> classement_jeu2) -->
+<!-- SCRIPT FIREBASE AUTH + CLASSEMENT TOP 50 VIA API REST HTTPS (COMPATIBLE RÉSEAU SCOLAIRE) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyA49wYJTZ1UOpGY4BwpGKogfWzTrheg-a0",
@@ -361,9 +360,9 @@
         };
 
         const COLLECTION_NAME = "classement_jeu2";
+        const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${COLLECTION_NAME}`;
 
         const app = initializeApp(firebaseConfig);
-        const db = initializeFirestore(app, { experimentalForceLongPolling: true });
         const auth = getAuth(app);
         let currentUser = null;
         let top50Players = [];
@@ -403,44 +402,57 @@
             if (statusEl) statusEl.textContent = "Erreur retour Google : " + err.message;
         });
 
-        function applySnapshotEntries(snapshot) {
-            const allEntries = [];
-            snapshot.forEach((docSnap) => {
-                allEntries.push({ id: docSnap.id, ...docSnap.data() });
-            });
-
-            allEntries.sort((a, b) => {
-                if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
-                return (b.gifts || 0) - (a.gifts || 0);
-            });
-
-            top50Players = allEntries.slice(0, 50);
-            renderLeaderboardUI();
+        function parseFirestoreDoc(docObj) {
+            const f = docObj.fields || {};
+            const id = docObj.name ? docObj.name.split('/').pop() : '';
+            return {
+                id: id,
+                uid: f.uid?.stringValue || id,
+                name: f.name?.stringValue || 'Lutin Anonyme',
+                score: Number(f.score?.integerValue ?? f.score?.doubleValue ?? 0),
+                gifts: Number(f.gifts?.integerValue ?? f.gifts?.doubleValue ?? 0),
+                durationSec: Number(f.durationSec?.integerValue ?? f.durationSec?.doubleValue ?? 0),
+                updated: Number(f.updated?.integerValue ?? f.updated?.doubleValue ?? 0)
+            };
         }
 
         window.refreshLeaderboardNow = async function() {
             const listEl = document.getElementById('leaderboard-list');
             try {
-                const snap = await getDocs(collection(db, COLLECTION_NAME));
-                applySnapshotEntries(snap);
+                const headers = {};
+                if (currentUser) {
+                    const token = await currentUser.getIdToken();
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+                const res = await fetch(`${FIRESTORE_REST_BASE}?pageSize=100`, { headers });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error?.message || `HTTP ${res.status}`);
+                }
+
+                const allEntries = (data.documents || []).map(parseFirestoreDoc);
+                allEntries.sort((a, b) => {
+                    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+                    return (b.gifts || 0) - (a.gifts || 0);
+                });
+
+                top50Players = allEntries.slice(0, 50);
+                renderLeaderboardUI();
             } catch (error) {
                 console.error("Erreur de lecture du classement :", error);
                 if (listEl) {
-                    listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur Firestore (${escapeHTML(error.code || 'erreur')}) : ${escapeHTML(error.message)}</div>`;
+                    listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur classement : ${escapeHTML(error.message)}</div>`;
                 }
             }
         };
 
         window.refreshLeaderboardNow();
-        onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
-            applySnapshotEntries(snapshot);
-        }, (error) => {
-            console.error("Erreur temps réel du classement :", error);
-            const listEl = document.getElementById('leaderboard-list');
-            if (listEl && top50Players.length === 0) {
-                listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur Firestore (${escapeHTML(error.code || 'erreur')}) : ${escapeHTML(error.message)}</div>`;
+        setInterval(() => {
+            const modal = document.getElementById('overlay-leaderboard');
+            if (modal && !modal.classList.contains('hidden')) {
+                window.refreshLeaderboardNow();
             }
-        });
+        }, 8000);
 
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
@@ -485,16 +497,20 @@
                 if (statusEl) statusEl.textContent = "Enregistrement du score...";
 
                 const uid = currentUser.uid;
-                const playerDocRef = doc(db, COLLECTION_NAME, uid);
-                const existingSnap = await getDoc(playerDocRef);
+                const token = await currentUser.getIdToken();
+                const docUrl = `${FIRESTORE_REST_BASE}/${uid}`;
 
-                let bestScore = Number(finalScore) || 0;
-                let bestGifts = Number(finalGifts) || 0;
-                let bestDuration = Number(finalDurationSec) || 0;
+                let bestScore = Math.floor(Number(finalScore) || 0);
+                let bestGifts = Math.floor(Number(finalGifts) || 0);
+                let bestDuration = Math.floor(Number(finalDurationSec) || 0);
                 let isNewRecord = true;
 
-                if (existingSnap.exists()) {
-                    const prev = existingSnap.data();
+                const getRes = await fetch(docUrl, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (getRes.ok) {
+                    const existingDoc = await getRes.json();
+                    const prev = parseFirestoreDoc(existingDoc);
                     if ((prev.score || 0) >= bestScore) {
                         bestScore = prev.score;
                         bestGifts = prev.gifts || bestGifts;
@@ -503,14 +519,28 @@
                     }
                 }
 
-                await setDoc(playerDocRef, {
-                    uid: uid,
-                    name: playerName,
-                    score: bestScore,
-                    gifts: bestGifts,
-                    durationSec: bestDuration,
-                    updated: Date.now()
-                }, { merge: true });
+                const patchRes = await fetch(docUrl, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fields: {
+                            uid: { stringValue: String(uid) },
+                            name: { stringValue: String(playerName) },
+                            score: { integerValue: String(bestScore) },
+                            gifts: { integerValue: String(bestGifts) },
+                            durationSec: { integerValue: String(bestDuration) },
+                            updated: { integerValue: String(Date.now()) }
+                        }
+                    })
+                });
+
+                const patchData = await patchRes.json();
+                if (!patchRes.ok) {
+                    throw new Error(patchData.error?.message || `HTTP ${patchRes.status}`);
+                }
 
                 await window.refreshLeaderboardNow();
 
@@ -527,7 +557,7 @@
                 }
             } catch (err) {
                 console.error("Erreur lors de la sauvegarde du score :", err);
-                if (statusEl) statusEl.textContent = "Erreur sauvegarde (" + (err.code || "firestore") + ") : " + err.message;
+                if (statusEl) statusEl.textContent = "Erreur sauvegarde : " + err.message;
             }
         };
 

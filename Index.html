@@ -94,8 +94,11 @@
             </button>
         </div>
 
-        <!-- Bouton Top 50 visible avant de démarrer -->
+        <!-- Boutons visibles avant de démarrer -->
         <div id="hud-start-actions" class="flex items-center gap-2">
+            <button id="header-google-btn" onclick="loginWithGoogle()" class="bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl shadow flex items-center gap-1.5 cursor-pointer transition">
+                <span>🔵</span><span id="header-google-label">Connexion Google</span>
+            </button>
             <button onclick="openUpgrades()" class="bg-slate-900 hover:bg-slate-800 text-purple-300 font-bold text-sm px-3.5 py-1.5 rounded-xl border border-purple-400/60 flex items-center gap-1.5 shadow cursor-pointer transition">
                 <span>🛠️</span><span>Atelier (<span id="header-bank-gifts">0</span> 🎁)</span>
             </button>
@@ -118,14 +121,28 @@
         <!-- ÉCRAN D'ACCUEIL -->
         <div id="overlay-start" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-30">
             <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center shadow-2xl animate-pop">
-                <div class="text-5xl sm:text-6xl mb-3">🎅🦌🎁</div>
+                <div class="text-5xl sm:text-6xl mb-2">🎅🦌🎁</div>
                 <h2 class="text-2xl sm:text-4xl font-bold text-white mb-1">Livraison Express !</h2>
                 <p class="text-amber-300 font-bold text-sm sm:text-base mb-4">Jeu d'arcade • Français de 1re secondaire</p>
+
+                <!-- Zone Connexion Google pour le classement -->
+                <div id="auth-box-start" class="mb-4 bg-slate-950/90 border-2 border-sky-500/40 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div class="text-left min-w-0">
+                        <div id="auth-status-title" class="text-xs font-extrabold text-amber-300 truncate">⚠️ Non connecté au classement</div>
+                        <div id="auth-status-sub" class="text-[11px] text-slate-400 truncate">Connecte-toi avec Google pour enregistrer ton score !</div>
+                    </div>
+                    <button id="btn-google-start" onclick="loginWithGoogle()" class="shrink-0 bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow cursor-pointer transition">
+                        Connexion Google
+                    </button>
+                    <button id="btn-logout-start" onclick="logoutGoogle()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-900/70 text-slate-300 font-bold text-xs px-3 py-2 rounded-xl border border-slate-600 cursor-pointer transition">
+                        Déconnexion
+                    </button>
+                </div>
 
                 <!-- Champ Pseudo du joueur pour le classement -->
                 <div class="mb-4 text-left">
                     <label for="player-name-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">Ton nom de pilote (pour le Top 50)</label>
-                    <input id="player-name-input" type="text" maxlength="18" placeholder="Ex: LutinRapide12" class="w-full bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-bold outline-none transition" />
+                    <input id="player-name-input" type="text" maxlength="22" placeholder="Ex: LutinRapide12" class="w-full bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-bold outline-none transition" />
                 </div>
                
                 <div class="bg-slate-800/90 rounded-2xl p-4 text-left text-sm sm:text-base text-slate-200 space-y-2 mb-5 border border-slate-700">
@@ -189,6 +206,13 @@
 
                 <!-- Message de statut d'enregistrement dans la base de données -->
                 <p id="save-status-msg" class="text-xs font-bold text-slate-300 mb-3">Enregistrement du score...</p>
+
+                <!-- Bouton Google si pas encore connecté à la fin de la partie -->
+                <div id="gameover-google-box" class="hidden mb-4">
+                    <button onclick="loginAndSaveLastScore()" class="w-full bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-sm py-2.5 px-4 rounded-xl shadow cursor-pointer transition">
+                        🔵 Se connecter avec Google pour sauvegarder ce score !
+                    </button>
+                </div>
 
                 <!-- Aperçu rapide du rang obtenu -->
                 <div id="player-rank-banner" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-2xl p-3 mb-5 text-sm font-bold text-amber-200">
@@ -298,9 +322,14 @@
                             <span class="text-xs text-slate-400 font-bold">Mis à jour en direct selon les points des joueurs</span>
                         </div>
                     </div>
-                    <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
-                        ✕
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-google-lb" onclick="loginWithGoogle()" class="bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer transition">
+                            Connexion Google
+                        </button>
+                        <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
+                            ✕
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Tableau défilant des 50 meilleures places -->
@@ -319,10 +348,10 @@
         </div>
     </main>
 
-    <!-- SCRIPT FIREBASE FIRESTORE POUR LE CLASSEMENT TOP 50 EN TEMPS RÉEL (projet-histoire-af152 -> classement_jeu2) -->
+    <!-- SCRIPT FIREBASE FIRESTORE + CONNEXION GOOGLE (projet-histoire-af152 -> classement_jeu2) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
@@ -341,6 +370,84 @@
         let auth = null;
         let currentUser = null;
         let top50Players = [];
+        let pendingScoreData = null;
+
+        function updateAuthUI(user) {
+            const titleEl = document.getElementById('auth-status-title');
+            const subEl = document.getElementById('auth-status-sub');
+            const btnStart = document.getElementById('btn-google-start');
+            const btnLogout = document.getElementById('btn-logout-start');
+            const headerLabel = document.getElementById('header-google-label');
+            const btnLb = document.getElementById('btn-google-lb');
+            const nameInput = document.getElementById('player-name-input');
+            const gameoverGoogleBox = document.getElementById('gameover-google-box');
+
+            if (user) {
+                const displayName = user.displayName || user.email || "Pilote Google";
+                if (titleEl) {
+                    titleEl.textContent = `✅ Connecté : ${displayName}`;
+                    titleEl.className = "text-xs font-extrabold text-emerald-400 truncate";
+                }
+                if (subEl) {
+                    subEl.textContent = "Ton meilleur score sera sauvegardé dans le Top 50.";
+                }
+                if (btnStart) btnStart.classList.add('hidden');
+                if (btnLogout) btnLogout.classList.remove('hidden');
+                if (headerLabel) headerLabel.textContent = displayName.split(' ')[0];
+                if (btnLb) btnLb.classList.add('hidden');
+                if (gameoverGoogleBox) gameoverGoogleBox.classList.add('hidden');
+
+                // Remplir automatiquement le nom de pilote avec le nom Google s'il est vide ou par défaut
+                if (nameInput && (!nameInput.value.trim() || nameInput.value.startsWith('Lutin#'))) {
+                    nameInput.value = (user.displayName || "Pilote").slice(0, 22);
+                }
+            } else {
+                if (titleEl) {
+                    titleEl.textContent = "⚠️ Non connecté au classement";
+                    titleEl.className = "text-xs font-extrabold text-amber-300 truncate";
+                }
+                if (subEl) {
+                    subEl.textContent = "Connecte-toi avec Google pour enregistrer ton score !";
+                }
+                if (btnStart) btnStart.classList.remove('hidden');
+                if (btnLogout) btnLogout.classList.add('hidden');
+                if (headerLabel) headerLabel.textContent = "Connexion Google";
+                if (btnLb) btnLb.classList.remove('hidden');
+            }
+        }
+
+        window.loginWithGoogle = async function() {
+            if (!auth) return;
+            const provider = new GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: "select_account" });
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (err) {
+                console.warn("Popup bloquée ou fermée, tentative via redirection :", err);
+                if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request') {
+                    await signInWithRedirect(auth, provider);
+                } else {
+                    alert("Erreur de connexion Google : " + err.message);
+                }
+            }
+        };
+
+        window.logoutGoogle = async function() {
+            if (!auth) return;
+            await signOut(auth);
+        };
+
+        window.loginAndSaveLastScore = async function() {
+            await window.loginWithGoogle();
+            if (currentUser && pendingScoreData) {
+                await window.savePlayerScoreToDB(
+                    currentUser.displayName || pendingScoreData.name,
+                    pendingScoreData.score,
+                    pendingScoreData.gifts,
+                    pendingScoreData.durationSec
+                );
+            }
+        };
 
         async function initDatabase() {
             try {
@@ -348,22 +455,29 @@
                 db = getFirestore(app);
                 auth = getAuth(app);
 
-                // Écoute immédiate du classement (autorisée par allow read: if true)
+                // Gérer le retour si la connexion s'est faite par redirection
+                getRedirectResult(auth).catch(err => console.error("Erreur redirect :", err));
+
+                // Écoute immédiate du classement en direct
                 listenToLeaderboard();
 
-                // Connexion automatique (réutilise le compte connecté si déjà actif, sinon connexion anonyme)
+                // Suivi de l'état de connexion Google
                 onAuthStateChanged(auth, async (user) => {
-                    if (user) {
-                        currentUser = user;
-                    } else {
-                        try {
-                            const cred = await signInAnonymously(auth);
-                            currentUser = cred.user;
-                        } catch (authErr) {
-                            console.error("Erreur d'authentification Firebase :", authErr);
-                        }
-                    }
+                    currentUser = user;
+                    updateAuthUI(user);
                     renderLeaderboardUI();
+
+                    // Si le joueur vient de se connecter après une partie, sauvegarder son score en attente
+                    if (user && pendingScoreData) {
+                        const data = pendingScoreData;
+                        pendingScoreData = null;
+                        await window.savePlayerScoreToDB(
+                            user.displayName || data.name,
+                            data.score,
+                            data.gifts,
+                            data.durationSec
+                        );
+                    }
                 });
             } catch (err) {
                 console.error("Erreur d'initialisation de la base de données :", err);
@@ -399,25 +513,35 @@
             const statusEl = document.getElementById('save-status-msg');
             const rankBanner = document.getElementById('player-rank-banner');
             const rankVal = document.getElementById('player-rank-value');
+            const gameoverGoogleBox = document.getElementById('gameover-google-box');
 
             if (!db) {
-                if (statusEl) statusEl.textContent = "Mode hors ligne (base de données non détectée).";
+                if (statusEl) statusEl.textContent = "Base de données non disponible.";
+                return;
+            }
+
+            if (!currentUser) {
+                pendingScoreData = {
+                    name: playerName,
+                    score: finalScore,
+                    gifts: finalGifts,
+                    durationSec: finalDurationSec
+                };
+                if (statusEl) {
+                    statusEl.textContent = "⚠️ Connecte-toi avec Google pour enregistrer ce score dans le Top 50 !";
+                    statusEl.className = "text-xs font-bold text-amber-300 mb-3";
+                }
+                if (gameoverGoogleBox) gameoverGoogleBox.classList.remove('hidden');
                 return;
             }
 
             try {
-                // S'assurer que l'utilisateur est authentifié avant d'écrire
-                if (!currentUser && auth) {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
-                }
-
-                if (!currentUser) {
-                    if (statusEl) statusEl.textContent = "Active la connexion anonyme dans Firebase Authentication pour enregistrer les scores.";
-                    return;
-                }
-
+                if (gameoverGoogleBox) gameoverGoogleBox.classList.add('hidden');
                 const uid = currentUser.uid;
+                const finalDisplayName = (playerName && !playerName.startsWith('Lutin#'))
+                    ? playerName
+                    : (currentUser.displayName || playerName || "Pilote Google");
+
                 const playerDocRef = doc(db, COLLECTION_NAME, uid);
                 const existingSnap = await getDoc(playerDocRef);
 
@@ -438,7 +562,9 @@
 
                 await setDoc(playerDocRef, {
                     uid: uid,
-                    name: playerName,
+                    name: finalDisplayName,
+                    email: currentUser.email || "",
+                    photo: currentUser.photoURL || "",
                     score: bestScore,
                     gifts: bestGifts,
                     durationSec: bestDuration,
@@ -446,8 +572,9 @@
                 }, { merge: true });
 
                 if (statusEl) {
+                    statusEl.className = "text-xs font-bold text-emerald-400 mb-3";
                     statusEl.textContent = isNewRecord
-                        ? `🎉 Nouveau record enregistré pour ${playerName} !`
+                        ? `🎉 Nouveau record enregistré pour ${finalDisplayName} !`
                         : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
                 }
 
@@ -461,7 +588,10 @@
                 }, 400);
             } catch (err) {
                 console.error("Erreur lors de la sauvegarde du score :", err);
-                if (statusEl) statusEl.textContent = "Impossible de mettre à jour le classement (vérifie l'auth anonyme Firebase).";
+                if (statusEl) {
+                    statusEl.className = "text-xs font-bold text-rose-400 mb-3";
+                    statusEl.textContent = "Erreur lors de l'enregistrement : " + err.message;
+                }
             }
         };
 
@@ -476,7 +606,7 @@
             }
 
             if (top50Players.length === 0) {
-                listEl.innerHTML = `<div class="text-center text-slate-400 py-10 font-bold">Aucun score enregistré pour l'instant. Sois le #1 du Top 50 ! 🚀</div>`;
+                listEl.innerHTML = `<div class="text-center text-slate-400 py-10 font-bold">Aucun score enregistré pour l'instant. Connecte-toi avec Google et sois le #1 du Top 50 ! 🚀</div>`;
                 return;
             }
 

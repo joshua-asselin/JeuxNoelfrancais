@@ -8,45 +8,30 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Nunito', sans-serif;
-            background: #020617;
-            color: #f8fafc;
-            overflow: hidden;
-            user-select: none;
-            touch-action: none;
-        }
-
-        h1, h2, h3, .font-title {
-            font-family: 'Fredoka', sans-serif;
-        }
-
-        /* Animations dopamine */
-        @keyframes popScale {
-            0% { transform: scale(0.8); opacity: 0; }
-            60% { transform: scale(1.06); opacity: 1; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .animate-pop {
-            animation: popScale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-        }
-
-        @keyframes pulseGlow {
-            0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.4); }
-            50% { box-shadow: 0 0 30px rgba(250, 204, 21, 0.85); }
-        }
-        .btn-glow {
-            animation: pulseGlow 1.8s infinite;
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+        body { font-family: 'Nunito', sans-serif; background: #020617; color: #f8fafc; overflow: hidden; user-select: none; touch-action: none; }
+        h1, h2, h3, .font-title { font-family: 'Fredoka', sans-serif; }
+        @keyframes popScale { 0% { transform: scale(0.8); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop { animation: popScale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.4); } 50% { box-shadow: 0 0 30px rgba(250, 204, 21, 0.85); } }
+        .btn-glow { animation: pulseGlow 1.8s infinite; }
+        canvas { display: block; width: 100%; height: 100%; }
     </style>
 </head>
 <body class="w-screen h-screen flex flex-col relative">
+
+    <!-- ÉCRAN DE CONNEXION GOOGLE OBLIGATOIRE -->
+    <div id="auth-gate" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl p-7 max-w-md w-full text-center shadow-2xl animate-pop">
+            <div class="text-5xl mb-3">🎅🛷</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-300 mb-2">Livraison Express</h2>
+            <p class="text-slate-300 text-sm mb-6">Connecte-toi avec ton compte Google pour piloter le traîneau et enregistrer ton score dans le Top 50.</p>
+            <button onclick="doGoogleLogin()" class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-100 text-slate-900 font-extrabold py-3.5 px-5 rounded-2xl shadow-lg transition cursor-pointer">
+                <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                Se connecter avec Google
+            </button>
+            <p id="gate-status" class="mt-4 text-xs font-bold text-slate-400">Authentification Google requise</p>
+        </div>
+    </div>
 
     <!-- BARRE SUPÉRIEURE (HUD ARCADE) -->
     <header class="w-full px-4 py-3 bg-slate-950/90 border-b-2 border-amber-500/40 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
@@ -60,51 +45,45 @@
 
         <!-- Compteurs en direct -->
         <div id="hud-stats" class="hidden flex items-center gap-3 sm:gap-5">
-            <!-- Vies -->
             <div class="flex items-center gap-1 bg-slate-900 px-3 py-1 rounded-xl border border-slate-700">
                 <span id="hud-lives" class="text-base sm:text-lg tracking-widest">❤️❤️❤️</span>
             </div>
-            <!-- Score & Combo -->
             <div class="flex items-center gap-2 bg-slate-900 px-3 py-1 rounded-xl border border-amber-500/50">
                 <span class="text-xs uppercase font-bold text-slate-400">Score</span>
                 <span id="hud-score" class="text-base sm:text-lg font-extrabold text-yellow-400">0</span>
                 <span id="hud-combo" class="hidden bg-gradient-to-r from-orange-500 to-red-600 text-white text-xs font-black px-2 py-0.5 rounded-full">🔥 x2</span>
             </div>
-            <!-- Cadeaux livrés -->
             <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 px-3 py-1 rounded-xl border border-emerald-500/50">
                 <span class="text-sm">🎁</span>
                 <span id="hud-gifts" class="text-base font-extrabold text-emerald-400">0</span>
             </div>
-            <!-- Chronomètre de vol -->
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1 rounded-xl border border-sky-500/50">
                 <span class="text-sm">⏱️</span>
                 <span id="hud-time" class="text-sm sm:text-base font-mono font-extrabold text-sky-300">00:00</span>
             </div>
-            <!-- Bouton Atelier Upgrades -->
             <button onclick="openUpgrades()" class="bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-purple-400/50 flex items-center gap-1 cursor-pointer transition">
                 <span>🛠️</span><span class="hidden md:inline">Atelier</span>
             </button>
-            <!-- Bouton Classement Top 50 -->
             <button onclick="openLeaderboard()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-amber-400/50 flex items-center gap-1 cursor-pointer transition">
                 <span>🏆</span><span class="hidden md:inline">Top 50</span>
             </button>
-            <!-- Son -->
-            <button id="btn-sound" onclick="toggleSound()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-xl border border-slate-600 text-base cursor-pointer">
-                🔊
-            </button>
+            <button id="btn-sound" onclick="toggleSound()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-xl border border-slate-600 text-base cursor-pointer">🔊</button>
         </div>
 
-        <!-- Boutons visibles avant de démarrer -->
-        <div id="hud-start-actions" class="flex items-center gap-2">
-            <button id="header-google-btn" onclick="loginWithGoogle()" class="bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl shadow flex items-center gap-1.5 cursor-pointer transition">
-                <span>🔵</span><span id="header-google-label">Connexion Google</span>
-            </button>
-            <button onclick="openUpgrades()" class="bg-slate-900 hover:bg-slate-800 text-purple-300 font-bold text-sm px-3.5 py-1.5 rounded-xl border border-purple-400/60 flex items-center gap-1.5 shadow cursor-pointer transition">
-                <span>🛠️</span><span>Atelier (<span id="header-bank-gifts">0</span> 🎁)</span>
-            </button>
-            <button onclick="openLeaderboard()" class="bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-sm px-3.5 py-1.5 rounded-xl border border-amber-400/60 flex items-center gap-1.5 shadow cursor-pointer transition">
-                <span>🏆</span><span>Top 50</span>
-            </button>
+        <!-- Boutons avant de démarrer + compte Google -->
+        <div class="flex items-center gap-2">
+            <div id="hud-start-actions" class="flex items-center gap-2">
+                <button onclick="openUpgrades()" class="bg-slate-900 hover:bg-slate-800 text-purple-300 font-bold text-sm px-3.5 py-1.5 rounded-xl border border-purple-400/60 flex items-center gap-1.5 shadow cursor-pointer transition">
+                    <span>🛠️</span><span>Atelier (<span id="header-bank-gifts">0</span> 🎁)</span>
+                </button>
+                <button onclick="openLeaderboard()" class="bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-sm px-3.5 py-1.5 rounded-xl border border-amber-400/60 flex items-center gap-1.5 shadow cursor-pointer transition">
+                    <span>🏆</span><span>Top 50</span>
+                </button>
+            </div>
+            <div id="user-pill" class="hidden items-center gap-2 bg-slate-900 border border-emerald-500/50 px-3 py-1.5 rounded-xl text-xs font-bold">
+                <span id="user-display" class="text-emerald-300"></span>
+                <button onclick="doLogout()" class="bg-red-500/20 hover:bg-red-500/40 text-red-200 px-2 py-0.5 rounded-lg cursor-pointer">Quitter</button>
+            </div>
         </div>
     </header>
 
@@ -121,28 +100,13 @@
         <!-- ÉCRAN D'ACCUEIL -->
         <div id="overlay-start" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-30">
             <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center shadow-2xl animate-pop">
-                <div class="text-5xl sm:text-6xl mb-2">🎅🦌🎁</div>
+                <div class="text-5xl sm:text-6xl mb-3">🎅🦌🎁</div>
                 <h2 class="text-2xl sm:text-4xl font-bold text-white mb-1">Livraison Express !</h2>
                 <p class="text-amber-300 font-bold text-sm sm:text-base mb-4">Jeu d'arcade • Français de 1re secondaire</p>
 
-                <!-- Zone Connexion Google pour le classement -->
-                <div id="auth-box-start" class="mb-4 bg-slate-950/90 border-2 border-sky-500/40 rounded-2xl p-3 flex items-center justify-between gap-2">
-                    <div class="text-left min-w-0">
-                        <div id="auth-status-title" class="text-xs font-extrabold text-amber-300 truncate">⚠️ Non connecté au classement</div>
-                        <div id="auth-status-sub" class="text-[11px] text-slate-400 truncate">Connecte-toi avec Google pour enregistrer ton score !</div>
-                    </div>
-                    <button id="btn-google-start" onclick="loginWithGoogle()" class="shrink-0 bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow cursor-pointer transition">
-                        Connexion Google
-                    </button>
-                    <button id="btn-logout-start" onclick="logoutGoogle()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-900/70 text-slate-300 font-bold text-xs px-3 py-2 rounded-xl border border-slate-600 cursor-pointer transition">
-                        Déconnexion
-                    </button>
-                </div>
-
-                <!-- Champ Pseudo du joueur pour le classement -->
                 <div class="mb-4 text-left">
                     <label for="player-name-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">Ton nom de pilote (pour le Top 50)</label>
-                    <input id="player-name-input" type="text" maxlength="22" placeholder="Ex: LutinRapide12" class="w-full bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-bold outline-none transition" />
+                    <input id="player-name-input" type="text" maxlength="18" placeholder="Ex: LutinRapide12" class="w-full bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white font-bold outline-none transition" />
                 </div>
                
                 <div class="bg-slate-800/90 rounded-2xl p-4 text-left text-sm sm:text-base text-slate-200 space-y-2 mb-5 border border-slate-700">
@@ -165,28 +129,20 @@
             </div>
         </div>
 
-        <!-- MODALE QUESTION ÉCLAIR DE FRANÇAIS (SECONDAIRE 1) -->
+        <!-- MODALE QUESTION ÉCLAIR DE FRANÇAIS -->
         <div id="overlay-quiz" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-30">
             <div class="bg-slate-900 border-4 border-yellow-400 rounded-3xl p-5 sm:p-7 max-w-xl w-full shadow-2xl animate-pop">
                 <div class="flex items-center justify-between mb-3">
-                    <span id="quiz-tag" class="bg-yellow-400 text-slate-950 text-xs font-extrabold uppercase px-3 py-1 rounded-full">
-                        Bonus Cadeau • Français Sec. 1
-                    </span>
+                    <span id="quiz-tag" class="bg-yellow-400 text-slate-950 text-xs font-extrabold uppercase px-3 py-1 rounded-full">Bonus Cadeau • Français Sec. 1</span>
                     <span class="text-sm font-extrabold text-emerald-400">+500 PTS & TURBO ⚡</span>
                 </div>
-
-                <h3 id="quiz-question" class="text-lg sm:text-2xl font-bold text-white mb-5 leading-snug">
-                    Question de grammaire...
-                </h3>
-
+                <h3 id="quiz-question" class="text-lg sm:text-2xl font-bold text-white mb-5 leading-snug">Question de grammaire...</h3>
                 <div id="quiz-options" class="grid grid-cols-1 gap-3"></div>
-
-                <!-- Explication immédiate -->
                 <div id="quiz-feedback" class="hidden mt-4 p-3.5 rounded-2xl text-sm sm:text-base font-bold border-2"></div>
             </div>
         </div>
 
-        <!-- ÉCRAN DE FIN DE PARTIE (GAME OVER) -->
+        <!-- ÉCRAN DE FIN DE PARTIE -->
         <div id="overlay-gameover" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 z-30">
             <div class="bg-slate-900 border-4 border-red-500 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl animate-pop">
                 <div class="grid grid-cols-3 gap-2.5 mb-4">
@@ -203,22 +159,10 @@
                         <div id="final-gifts" class="text-xl sm:text-2xl font-extrabold text-emerald-400">0</div>
                     </div>
                 </div>
-
-                <!-- Message de statut d'enregistrement dans la base de données -->
                 <p id="save-status-msg" class="text-xs font-bold text-slate-300 mb-3">Enregistrement du score...</p>
-
-                <!-- Bouton Google si pas encore connecté à la fin de la partie -->
-                <div id="gameover-google-box" class="hidden mb-4">
-                    <button onclick="loginAndSaveLastScore()" class="w-full bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-sm py-2.5 px-4 rounded-xl shadow cursor-pointer transition">
-                        🔵 Se connecter avec Google pour sauvegarder ce score !
-                    </button>
-                </div>
-
-                <!-- Aperçu rapide du rang obtenu -->
                 <div id="player-rank-banner" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-2xl p-3 mb-5 text-sm font-bold text-amber-200">
                     Ton rang actuel : <span id="player-rank-value" class="text-yellow-400 text-base font-extrabold">#-</span>
                 </div>
-
                 <div class="flex flex-col sm:flex-row gap-3">
                     <button onclick="startGame()" class="btn-glow flex-1 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-title font-extrabold text-lg py-3.5 px-5 rounded-2xl border-b-4 border-orange-700 transition transform hover:scale-105 cursor-pointer">
                         Rejouer 🔄
@@ -233,7 +177,7 @@
             </div>
         </div>
 
-        <!-- MODALE ATELIER D'AMÉLIORATIONS (UPGRADES DU TRAÎNEAU) -->
+        <!-- MODALE ATELIER D'AMÉLIORATIONS -->
         <div id="overlay-upgrades" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-40">
             <div class="bg-slate-900 border-4 border-purple-400 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl animate-pop overflow-hidden">
                 <div class="px-5 py-4 bg-slate-800 border-b border-slate-700 flex items-center justify-between shrink-0">
@@ -248,14 +192,11 @@
                         <div class="bg-slate-950 border border-emerald-500/60 px-3 py-1.5 rounded-xl font-extrabold text-emerald-400 text-sm">
                             🎁 <span id="upgrade-bank-display">0</span>
                         </div>
-                        <button onclick="closeUpgrades()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
-                            ✕
-                        </button>
+                        <button onclick="closeUpgrades()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">✕</button>
                     </div>
                 </div>
 
                 <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
-                    <!-- Upgrade 1 : Multiplicateur de points -->
                     <div class="bg-slate-800/90 border-2 border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <div class="flex items-center gap-2">
@@ -265,12 +206,9 @@
                             </div>
                             <p class="text-sm text-slate-300 mt-1">Augmente ton multiplicateur de points sur chaque distance et bonne réponse (<span id="val-mult" class="text-yellow-400 font-bold">x1.0</span>).</p>
                         </div>
-                        <button id="btn-buy-mult" onclick="buyUpgrade('mult')" class="shrink-0 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">
-                            Améliorer (2 🎁)
-                        </button>
+                        <button id="btn-buy-mult" onclick="buyUpgrade('mult')" class="shrink-0 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">Améliorer (2 🎁)</button>
                     </div>
 
-                    <!-- Upgrade 2 : Vitesse du traîneau -->
                     <div class="bg-slate-800/90 border-2 border-sky-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <div class="flex items-center gap-2">
@@ -280,12 +218,9 @@
                             </div>
                             <p class="text-sm text-slate-300 mt-1">Rend le traîneau plus rapide et agile pour esquiver les nuages (<span id="val-speed" class="text-sky-400 font-bold">+0%</span>).</p>
                         </div>
-                        <button id="btn-buy-speed" onclick="buyUpgrade('speed')" class="shrink-0 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">
-                            Améliorer (2 🎁)
-                        </button>
+                        <button id="btn-buy-speed" onclick="buyUpgrade('speed')" class="shrink-0 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">Améliorer (2 🎁)</button>
                     </div>
 
-                    <!-- Upgrade 3 : Plus gros traîneau -->
                     <div class="bg-slate-800/90 border-2 border-emerald-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <div class="flex items-center gap-2">
@@ -295,25 +230,20 @@
                             </div>
                             <p class="text-sm text-slate-300 mt-1">Agrandit le traîneau et ajoute des rennes pour attraper les cadeaux plus facilement (<span id="val-size" class="text-emerald-400 font-bold">Taille Standard</span>).</p>
                         </div>
-                        <button id="btn-buy-size" onclick="buyUpgrade('size')" class="shrink-0 bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">
-                            Améliorer (2 🎁)
-                        </button>
+                        <button id="btn-buy-size" onclick="buyUpgrade('size')" class="shrink-0 bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold px-4 py-2.5 rounded-xl cursor-pointer transition">Améliorer (2 🎁)</button>
                     </div>
                 </div>
 
                 <div class="px-5 py-3 bg-slate-800/80 border-t border-slate-700 flex items-center justify-between text-xs text-slate-400 shrink-0">
                     <span>Les améliorations s'appliquent dès ton prochain vol !</span>
-                    <button onclick="closeUpgrades()" class="bg-purple-400 hover:bg-purple-300 text-slate-950 font-extrabold px-4 py-1.5 rounded-xl cursor-pointer">
-                        Terminer
-                    </button>
+                    <button onclick="closeUpgrades()" class="bg-purple-400 hover:bg-purple-300 text-slate-950 font-extrabold px-4 py-1.5 rounded-xl cursor-pointer">Terminer</button>
                 </div>
             </div>
         </div>
 
-        <!-- MODALE CLASSEMENT MONDIAL TOP 50 (EN TEMPS RÉEL) -->
+        <!-- MODALE CLASSEMENT MONDIAL TOP 50 -->
         <div id="overlay-leaderboard" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-40">
             <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl animate-pop overflow-hidden">
-                <!-- En-tête modale -->
                 <div class="px-5 py-4 bg-slate-800 border-b border-slate-700 flex items-center justify-between shrink-0">
                     <div class="flex items-center gap-2.5">
                         <span class="text-2xl sm:text-3xl">🏆</span>
@@ -322,38 +252,24 @@
                             <span class="text-xs text-slate-400 font-bold">Mis à jour en direct selon les points des joueurs</span>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button id="btn-google-lb" onclick="loginWithGoogle()" class="bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer transition">
-                            Connexion Google
-                        </button>
-                        <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
-                            ✕
-                        </button>
-                    </div>
+                    <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">✕</button>
                 </div>
-
-                <!-- Tableau défilant des 50 meilleures places -->
                 <div class="p-4 overflow-y-auto flex-1 space-y-2" id="leaderboard-list">
                     <div class="text-center text-slate-400 py-8 font-bold">Chargement du classement en direct...</div>
                 </div>
-
-                <!-- Pied de modale -->
                 <div class="px-5 py-3 bg-slate-800/80 border-t border-slate-700 flex items-center justify-between text-xs text-slate-400 shrink-0">
                     <span id="leaderboard-count">0 / 50 places occupées</span>
-                    <button onclick="closeLeaderboard()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-1.5 rounded-xl cursor-pointer">
-                        Fermer
-                    </button>
+                    <button onclick="closeLeaderboard()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-1.5 rounded-xl cursor-pointer">Fermer</button>
                 </div>
             </div>
         </div>
     </main>
 
-    <!-- SCRIPT FIREBASE FIRESTORE + CONNEXION GOOGLE (projet-histoire-af152 -> classement_jeu2) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+    <!-- FIREBASE COMPAT (CONNEXION GOOGLE + TOP 50 EN TEMPS RÉEL) -->
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
+    <script>
         const firebaseConfig = {
             apiKey: "AIzaSyA49wYJTZ1UOpGY4BwpGKogfWzTrheg-a0",
             authDomain: "projet-histoire-af152.firebaseapp.com",
@@ -363,307 +279,118 @@
             appId: "1:336463564811:web:bc7db20b88c426476bb70e",
             measurementId: "G-FF9MEWP8GX"
         };
-
         const COLLECTION_NAME = "classement_jeu2";
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth(), db = firebase.firestore();
+        let currentUser = null, top50Players = [];
 
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let top50Players = [];
-        let pendingScoreData = null;
+        window.doGoogleLogin = async () => {
+            const st = document.getElementById('gate-status');
+            st.textContent = "Connexion en cours...";
+            try {
+                await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+                const p = new firebase.auth.GoogleAuthProvider();
+                p.setCustomParameters({ prompt: "select_account" });
+                await auth.signInWithPopup(p);
+            } catch (e) {
+                st.textContent = e.code === "auth/unauthorized-domain"
+                    ? `Domaine non autorisé (${location.hostname}) dans Firebase Auth.`
+                    : `Erreur (${e.code || "auth"}) : ${e.message}`;
+            }
+        };
 
-        function updateAuthUI(user) {
-            const titleEl = document.getElementById('auth-status-title');
-            const subEl = document.getElementById('auth-status-sub');
-            const btnStart = document.getElementById('btn-google-start');
-            const btnLogout = document.getElementById('btn-logout-start');
-            const headerLabel = document.getElementById('header-google-label');
-            const btnLb = document.getElementById('btn-google-lb');
-            const nameInput = document.getElementById('player-name-input');
-            const gameoverGoogleBox = document.getElementById('gameover-google-box');
+        window.doLogout = () => auth.signOut();
 
-            if (user) {
-                const displayName = user.displayName || user.email || "Pilote Google";
-                if (titleEl) {
-                    titleEl.textContent = `✅ Connecté : ${displayName}`;
-                    titleEl.className = "text-xs font-extrabold text-emerald-400 truncate";
-                }
-                if (subEl) {
-                    subEl.textContent = "Ton meilleur score sera sauvegardé dans le Top 50.";
-                }
-                if (btnStart) btnStart.classList.add('hidden');
-                if (btnLogout) btnLogout.classList.remove('hidden');
-                if (headerLabel) headerLabel.textContent = displayName.split(' ')[0];
-                if (btnLb) btnLb.classList.add('hidden');
-                if (gameoverGoogleBox) gameoverGoogleBox.classList.add('hidden');
-
-                // Remplir automatiquement le nom de pilote avec le nom Google s'il est vide ou par défaut
-                if (nameInput && (!nameInput.value.trim() || nameInput.value.startsWith('Lutin#'))) {
-                    nameInput.value = (user.displayName || "Pilote").slice(0, 22);
-                }
+        auth.onAuthStateChanged(u => {
+            currentUser = u;
+            const gate = document.getElementById('auth-gate');
+            const pill = document.getElementById('user-pill');
+            if (u) {
+                gate.classList.add('hidden');
+                const gName = u.displayName || u.email || "Pilote";
+                document.getElementById('user-display').textContent = gName;
+                pill.classList.remove('hidden'); pill.classList.add('flex');
+                const inp = document.getElementById('player-name-input');
+                if (inp && !inp.value) inp.value = gName.slice(0, 18);
             } else {
-                if (titleEl) {
-                    titleEl.textContent = "⚠️ Non connecté au classement";
-                    titleEl.className = "text-xs font-extrabold text-amber-300 truncate";
-                }
-                if (subEl) {
-                    subEl.textContent = "Connecte-toi avec Google pour enregistrer ton score !";
-                }
-                if (btnStart) btnStart.classList.remove('hidden');
-                if (btnLogout) btnLogout.classList.add('hidden');
-                if (headerLabel) headerLabel.textContent = "Connexion Google";
-                if (btnLb) btnLb.classList.remove('hidden');
+                gate.classList.remove('hidden');
+                pill.classList.add('hidden'); pill.classList.remove('flex');
             }
-        }
+            renderLeaderboardUI();
+        });
 
-        window.loginWithGoogle = async function() {
-            if (!auth) return;
-            const provider = new GoogleAuthProvider();
-            provider.setCustomParameters({ prompt: "select_account" });
-            try {
-                await signInWithPopup(auth, provider);
-            } catch (err) {
-                console.warn("Popup bloquée ou fermée, tentative via redirection :", err);
-                if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request') {
-                    await signInWithRedirect(auth, provider);
-                } else {
-                    alert("Erreur de connexion Google : " + err.message);
-                }
-            }
-        };
+        db.collection(COLLECTION_NAME).onSnapshot(snap => {
+            const arr = [];
+            snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+            arr.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.gifts || 0) - (a.gifts || 0));
+            top50Players = arr.slice(0, 50);
+            renderLeaderboardUI();
+        });
 
-        window.logoutGoogle = async function() {
-            if (!auth) return;
-            await signOut(auth);
-        };
-
-        window.loginAndSaveLastScore = async function() {
-            await window.loginWithGoogle();
-            if (currentUser && pendingScoreData) {
-                await window.savePlayerScoreToDB(
-                    currentUser.displayName || pendingScoreData.name,
-                    pendingScoreData.score,
-                    pendingScoreData.gifts,
-                    pendingScoreData.durationSec
-                );
-            }
-        };
-
-        async function initDatabase() {
-            try {
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-
-                // Gérer le retour si la connexion s'est faite par redirection
-                getRedirectResult(auth).catch(err => console.error("Erreur redirect :", err));
-
-                // Écoute immédiate du classement en direct
-                listenToLeaderboard();
-
-                // Suivi de l'état de connexion Google
-                onAuthStateChanged(auth, async (user) => {
-                    currentUser = user;
-                    updateAuthUI(user);
-                    renderLeaderboardUI();
-
-                    // Si le joueur vient de se connecter après une partie, sauvegarder son score en attente
-                    if (user && pendingScoreData) {
-                        const data = pendingScoreData;
-                        pendingScoreData = null;
-                        await window.savePlayerScoreToDB(
-                            user.displayName || data.name,
-                            data.score,
-                            data.gifts,
-                            data.durationSec
-                        );
-                    }
-                });
-            } catch (err) {
-                console.error("Erreur d'initialisation de la base de données :", err);
-            }
-        }
-
-        // Écoute en temps réel de la collection classement_jeu2
-        function listenToLeaderboard() {
-            if (!db) return;
-            const scoresCol = collection(db, COLLECTION_NAME);
-
-            onSnapshot(scoresCol, (snapshot) => {
-                const allEntries = [];
-                snapshot.forEach((docSnap) => {
-                    allEntries.push({ id: docSnap.id, ...docSnap.data() });
-                });
-
-                // Tri par score décroissant, puis par cadeaux livrés, limité à 50 places
-                allEntries.sort((a, b) => {
-                    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
-                    return (b.gifts || 0) - (a.gifts || 0);
-                });
-
-                top50Players = allEntries.slice(0, 50);
-                renderLeaderboardUI();
-            }, (error) => {
-                console.error("Erreur de lecture du classement :", error);
-            });
-        }
-
-        // Mise à jour du score du joueur dans classement_jeu2 (conserve son meilleur record)
-        window.savePlayerScoreToDB = async function(playerName, finalScore, finalGifts, finalDurationSec) {
+        window.savePlayerScoreToDB = async function(pName, finalScore, finalGifts, finalDurationSec) {
             const statusEl = document.getElementById('save-status-msg');
-            const rankBanner = document.getElementById('player-rank-banner');
-            const rankVal = document.getElementById('player-rank-value');
-            const gameoverGoogleBox = document.getElementById('gameover-google-box');
-
-            if (!db) {
-                if (statusEl) statusEl.textContent = "Base de données non disponible.";
-                return;
-            }
-
-            if (!currentUser) {
-                pendingScoreData = {
-                    name: playerName,
-                    score: finalScore,
-                    gifts: finalGifts,
-                    durationSec: finalDurationSec
-                };
-                if (statusEl) {
-                    statusEl.textContent = "⚠️ Connecte-toi avec Google pour enregistrer ce score dans le Top 50 !";
-                    statusEl.className = "text-xs font-bold text-amber-300 mb-3";
-                }
-                if (gameoverGoogleBox) gameoverGoogleBox.classList.remove('hidden');
-                return;
-            }
-
+            if (!currentUser) { statusEl.textContent = "Connecte-toi avec Google pour enregistrer ton score."; return; }
             try {
-                if (gameoverGoogleBox) gameoverGoogleBox.classList.add('hidden');
-                const uid = currentUser.uid;
-                const finalDisplayName = (playerName && !playerName.startsWith('Lutin#'))
-                    ? playerName
-                    : (currentUser.displayName || playerName || "Pilote Google");
-
-                const playerDocRef = doc(db, COLLECTION_NAME, uid);
-                const existingSnap = await getDoc(playerDocRef);
-
-                let bestScore = finalScore;
-                let bestGifts = finalGifts;
-                let bestDuration = finalDurationSec;
-                let isNewRecord = true;
-
-                if (existingSnap.exists()) {
-                    const prev = existingSnap.data();
-                    if ((prev.score || 0) >= finalScore) {
-                        bestScore = prev.score;
-                        bestGifts = prev.gifts || finalGifts;
-                        bestDuration = prev.durationSec !== undefined ? prev.durationSec : finalDurationSec;
-                        isNewRecord = false;
-                    }
+                const ref = db.collection(COLLECTION_NAME).doc(currentUser.uid);
+                const snap = await ref.get();
+                let bestScore = finalScore, bestGifts = finalGifts, bestDuration = finalDurationSec, isNew = true;
+                if (snap.exists && (snap.data().score || 0) >= finalScore) {
+                    const prev = snap.data();
+                    bestScore = prev.score; bestGifts = prev.gifts || finalGifts;
+                    bestDuration = prev.durationSec !== undefined ? prev.durationSec : finalDurationSec;
+                    isNew = false;
                 }
-
-                await setDoc(playerDocRef, {
-                    uid: uid,
-                    name: finalDisplayName,
-                    email: currentUser.email || "",
-                    photo: currentUser.photoURL || "",
-                    score: bestScore,
-                    gifts: bestGifts,
-                    durationSec: bestDuration,
-                    updated: Date.now()
-                }, { merge: true });
-
-                if (statusEl) {
-                    statusEl.className = "text-xs font-bold text-emerald-400 mb-3";
-                    statusEl.textContent = isNewRecord
-                        ? `🎉 Nouveau record enregistré pour ${finalDisplayName} !`
-                        : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
-                }
-
-                // Calculer la position actuelle dans le Top 50
+                await ref.set({ uid: currentUser.uid, name: pName, score: bestScore, gifts: bestGifts, durationSec: bestDuration, updated: Date.now() }, { merge: true });
+                statusEl.textContent = isNew ? `🎉 Nouveau record enregistré pour ${pName} !` : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
                 setTimeout(() => {
-                    const rankIndex = top50Players.findIndex(p => p.id === uid);
-                    if (rankIndex !== -1 && rankBanner && rankVal) {
-                        rankVal.textContent = `#${rankIndex + 1} sur 50`;
-                        rankBanner.classList.remove('hidden');
+                    const idx = top50Players.findIndex(p => p.id === currentUser.uid);
+                    if (idx !== -1) {
+                        document.getElementById('player-rank-value').textContent = `#${idx + 1} sur 50`;
+                        document.getElementById('player-rank-banner').classList.remove('hidden');
                     }
                 }, 400);
             } catch (err) {
-                console.error("Erreur lors de la sauvegarde du score :", err);
-                if (statusEl) {
-                    statusEl.className = "text-xs font-bold text-rose-400 mb-3";
-                    statusEl.textContent = "Erreur lors de l'enregistrement : " + err.message;
-                }
+                statusEl.textContent = "Erreur d'enregistrement : " + err.message;
             }
         };
 
-        // Rendu visuel de la liste des 50 meilleurs joueurs
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
+        }
+
         function renderLeaderboardUI() {
             const listEl = document.getElementById('leaderboard-list');
             const countEl = document.getElementById('leaderboard-count');
             if (!listEl) return;
-
-            if (countEl) {
-                countEl.textContent = `${top50Players.length} / 50 places occupées`;
-            }
-
-            if (top50Players.length === 0) {
-                listEl.innerHTML = `<div class="text-center text-slate-400 py-10 font-bold">Aucun score enregistré pour l'instant. Connecte-toi avec Google et sois le #1 du Top 50 ! 🚀</div>`;
+            if (countEl) countEl.textContent = `${top50Players.length} / 50 places occupées`;
+            if (!top50Players.length) {
+                listEl.innerHTML = `<div class="text-center text-slate-400 py-10 font-bold">Aucun score enregistré pour l'instant. Sois le #1 du Top 50 ! 🚀</div>`;
                 return;
             }
-
             const myUid = currentUser ? currentUser.uid : null;
-            listEl.innerHTML = '';
-
-            top50Players.forEach((player, index) => {
-                const rank = index + 1;
-                const isMe = myUid && player.id === myUid;
-
-                let medal = `<span class="w-8 text-center font-extrabold text-slate-400">#${rank}</span>`;
-                let rowStyle = "bg-slate-800/80 border-slate-700";
-
-                if (rank === 1) {
-                    medal = `<span class="w-8 text-center text-xl">🥇</span>`;
-                    rowStyle = "bg-gradient-to-r from-amber-500/25 to-slate-800 border-amber-400";
-                } else if (rank === 2) {
-                    medal = `<span class="w-8 text-center text-xl">🥈</span>`;
-                    rowStyle = "bg-slate-800 border-slate-400/70";
-                } else if (rank === 3) {
-                    medal = `<span class="w-8 text-center text-xl">🥉</span>`;
-                    rowStyle = "bg-slate-800 border-amber-700/80";
-                }
-
-                if (isMe) {
-                    rowStyle += " ring-2 ring-emerald-400";
-                }
-
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${rowStyle}`;
-                const formattedDuration = typeof window.formatFlightDuration === 'function'
-                    ? window.formatFlightDuration(player.durationSec || 0)
-                    : '00:00';
-                row.innerHTML = `
+            listEl.innerHTML = top50Players.map((player, index) => {
+                const rank = index + 1, isMe = myUid && player.id === myUid;
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+                let rowStyle = rank === 1 ? "bg-gradient-to-r from-amber-500/25 to-slate-800 border-amber-400"
+                    : rank === 2 ? "bg-slate-800 border-slate-400/70"
+                    : rank === 3 ? "bg-slate-800 border-amber-700/80" : "bg-slate-800/80 border-slate-700";
+                if (isMe) rowStyle += " ring-2 ring-emerald-400";
+                const dur = typeof window.formatFlightDuration === 'function' ? window.formatFlightDuration(player.durationSec || 0) : '00:00';
+                return `<div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${rowStyle}">
                     <div class="flex items-center gap-3 min-w-0">
-                        ${medal}
+                        <span class="w-8 text-center font-extrabold text-slate-300 text-lg">${medal}</span>
                         <div class="truncate">
                             <span class="font-extrabold text-white text-sm sm:text-base">${escapeHTML(player.name || 'Lutin Anonyme')}</span>
                             ${isMe ? '<span class="ml-2 text-[10px] uppercase bg-emerald-500 text-slate-950 font-black px-2 py-0.5 rounded-full">Toi</span>' : ''}
                         </div>
                     </div>
                     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                        <span class="text-xs font-mono font-bold text-sky-300 bg-slate-900 px-2 py-1 rounded-lg">⏱️ ${formattedDuration}</span>
+                        <span class="text-xs font-mono font-bold text-sky-300 bg-slate-900 px-2 py-1 rounded-lg">⏱️ ${dur}</span>
                         <span class="font-extrabold text-yellow-400 text-sm sm:text-base">${player.score || 0} pts</span>
                     </div>
-                `;
-                listEl.appendChild(row);
-            });
+                </div>`;
+            }).join('');
         }
-
-        function escapeHTML(str) {
-            return String(str).replace(/[&<>"']/g, m => ({
-                '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-            }[m]));
-        }
-
-        initDatabase();
     </script>
 
     <script>
@@ -671,124 +398,38 @@
            BANQUE DE QUESTIONS DE NOËL — FRANÇAIS 1RE SECONDAIRE (QUÉBEC)
            ========================================================================== */
         const frenchQuestions = [
-            {
-                category: "Classes de mots",
-                question: "Dans « Le traîneau <u class='text-yellow-300'>rapide</u> file dans la nuit », quelle est la classe du mot souligné ?",
-                options: ["Adjectif", "Nom commun", "Verbe"],
-                correctIndex: 0,
-                explanation: "Bravo ! « Rapide » est un adjectif qui précise comment est le nom « traîneau »."
-            },
-            {
-                category: "Classes de mots",
-                question: "Dans « Les rennes tirent <u class='text-yellow-300'>joyeusement</u> le traîneau », quelle est la classe du mot souligné ?",
-                options: ["Adverbe", "Adjectif", "Déterminant"],
-                correctIndex: 0,
-                explanation: "Exact ! « Joyeusement » est un adverbe invariable (souvent terminé en -ment)."
-            },
-            {
-                category: "Accord dans le GN",
-                question: "Choisis le bon accord : « Le Père Noël distribue des ________ cadeaux. »",
-                options: ["beaux", "beau", "belle"],
-                correctIndex: 0,
-                explanation: "Parfait ! Le nom « cadeaux » est masculin pluriel, donc l'adjectif s'écrit « beaux »."
-            },
-            {
-                category: "Accord dans le GN",
-                question: "Choisis le bon accord : « Nous admirons les ________ guirlandes illuminées. »",
-                options: ["jolies", "jolie", "jolis"],
-                correctIndex: 0,
-                explanation: "Super ! « Guirlandes » est féminin pluriel, donc « jolies » prend -es."
-            },
-            {
-                category: "Homophones : a / à",
-                question: "Complète la phrase : « Rudolphe ________ un nez rouge qui brille. »",
-                options: ["a (verbe avoir)", "à (préposition)"],
-                correctIndex: 0,
-                explanation: "Bien joué ! On peut dire « Rudolphe avait un nez rouge », donc c'est le verbe « a »."
-            },
-            {
-                category: "Homophones : et / est",
-                question: "Complète la phrase : « La neige ________ blanche et froide ce soir. »",
-                options: ["est (verbe être)", "et (conjonction)"],
-                correctIndex: 0,
-                explanation: "Bravo ! On peut remplacer par « était » : « La neige était blanche », donc « est »."
-            },
-            {
-                category: "Homophones : son / sont",
-                question: "Complète la phrase : « Les lutins ________ prêts pour le grand départ ! »",
-                options: ["sont (verbe être)", "son (déterminant)"],
-                correctIndex: 0,
-                explanation: "Exact ! On peut dire « Les lutins étaient prêts », donc c'est le verbe « sont »."
-            },
-            {
-                category: "Conjugaison : Présent",
-                question: "Conjugue le verbe « choisir » au présent : « Tu ________ un beau sapin. »",
-                options: ["choisis", "choisit", "choisissent"],
-                correctIndex: 0,
-                explanation: "Parfait ! Avec le pronom « Tu », les verbes en -ir comme choisir prennent un -s."
-            },
-            {
-                category: "Conjugaison : Futur simple",
-                question: "Conjugue au futur simple : « Demain, nous ________ nos bas de Noël. »",
-                options: ["ouvrirons", "ouvrons", "ouvrions"],
-                correctIndex: 0,
-                explanation: "Excellent ! Au futur simple avec « nous », la terminaison est toujours -ons après l'infinitif."
-            },
-            {
-                category: "Conjugaison : Imparfait",
-                question: "Conjugue à l'imparfait : « Autrefois, les enfants ________ des oranges à Noël. »",
-                options: ["recevaient", "reçoivent", "recevront"],
-                correctIndex: 0,
-                explanation: "Bravo ! À l'imparfait avec « ils / les enfants », la terminaison est -aient."
-            },
-            {
-                category: "Fonction : Sujet",
-                question: "Quel est le sujet dans : « Sur le toit enneigé marchent les huit rennes. » ?",
-                options: ["les huit rennes", "Sur le toit enneigé", "marchent"],
-                correctIndex: 0,
-                explanation: "Bien vu ! Qui est-ce qui marche ? Ce sont « les huit rennes » (sujet inversé)."
-            },
-            {
-                category: "Homophones : ces / ses",
-                question: "Complète : « Le Père Noël ajuste ________ grosses bottes noires. »",
-                options: ["ses (les siennes)", "ces (ceux-là)"],
-                correctIndex: 0,
-                explanation: "Super ! Ce sont les bottes du Père Noël (les siennes), donc le déterminant possessif « ses »."
-            }
+            { category: "Classes de mots", question: "Dans « Le traîneau <u class='text-yellow-300'>rapide</u> file dans la nuit », quelle est la classe du mot souligné ?", options: ["Adjectif", "Nom commun", "Verbe"], correctIndex: 0, explanation: "Bravo ! « Rapide » est un adjectif qui précise comment est le nom « traîneau »." },
+            { category: "Classes de mots", question: "Dans « Les rennes tirent <u class='text-yellow-300'>joyeusement</u> le traîneau », quelle est la classe du mot souligné ?", options: ["Adverbe", "Adjectif", "Déterminant"], correctIndex: 0, explanation: "Exact ! « Joyeusement » est un adverbe invariable (souvent terminé en -ment)." },
+            { category: "Accord dans le GN", question: "Choisis le bon accord : « Le Père Noël distribue des ________ cadeaux. »", options: ["beaux", "beau", "belle"], correctIndex: 0, explanation: "Parfait ! Le nom « cadeaux » est masculin pluriel, donc l'adjectif s'écrit « beaux »." },
+            { category: "Accord dans le GN", question: "Choisis le bon accord : « Nous admirons les ________ guirlandes illuminées. »", options: ["jolies", "jolie", "jolis"], correctIndex: 0, explanation: "Super ! « Guirlandes » est féminin pluriel, donc « jolies » prend -es." },
+            { category: "Homophones : a / à", question: "Complète la phrase : « Rudolphe ________ un nez rouge qui brille. »", options: ["a (verbe avoir)", "à (préposition)"], correctIndex: 0, explanation: "Bien joué ! On peut dire « Rudolphe avait un nez rouge », donc c'est le verbe « a »." },
+            { category: "Homophones : et / est", question: "Complète la phrase : « La neige ________ blanche et froide ce soir. »", options: ["est (verbe être)", "et (conjonction)"], correctIndex: 0, explanation: "Bravo ! On peut remplacer par « était » : « La neige était blanche », donc « est »." },
+            { category: "Homophones : son / sont", question: "Complète la phrase : « Les lutins ________ prêts pour le grand départ ! »", options: ["sont (verbe être)", "son (déterminant)"], correctIndex: 0, explanation: "Exact ! On peut dire « Les lutins étaient prêts », donc c'est le verbe « sont »." },
+            { category: "Conjugaison : Présent", question: "Conjugue le verbe « choisir » au présent : « Tu ________ un beau sapin. »", options: ["choisis", "choisit", "choisissent"], correctIndex: 0, explanation: "Parfait ! Avec le pronom « Tu », les verbes en -ir comme choisir prennent un -s." },
+            { category: "Conjugaison : Futur simple", question: "Conjugue au futur simple : « Demain, nous ________ nos bas de Noël. »", options: ["ouvrirons", "ouvrons", "ouvrions"], correctIndex: 0, explanation: "Excellent ! Au futur simple avec « nous », la terminaison est toujours -ons après l'infinitif." },
+            { category: "Conjugaison : Imparfait", question: "Conjugue à l'imparfait : « Autrefois, les enfants ________ des oranges à Noël. »", options: ["recevaient", "reçoivent", "recevront"], correctIndex: 0, explanation: "Bravo ! À l'imparfait avec « ils / les enfants », la terminaison est -aient." },
+            { category: "Fonction : Sujet", question: "Quel est le sujet dans : « Sur le toit enneigé marchent les huit rennes. » ?", options: ["les huit rennes", "Sur le toit enneigé", "marchent"], correctIndex: 0, explanation: "Bien vu ! Qui est-ce qui marche ? Ce sont « les huit rennes » (sujet inversé)." },
+            { category: "Homophones : ces / ses", question: "Complète : « Le Père Noël ajuste ________ grosses bottes noires. »", options: ["ses (les siennes)", "ces (ceux-là)"], correctIndex: 0, explanation: "Super ! Ce sont les bottes du Père Noël (les siennes), donc le déterminant possessif « ses »." }
         ];
 
         /* ==========================================================================
            AUDIO SYNTHÉTISÉ (TONE.JS)
            ========================================================================== */
-        let soundOn = true;
-        let synth = null;
-
+        let soundOn = true, synth = null;
         async function initSound() {
             if (!synth && typeof Tone !== 'undefined') {
                 await Tone.start();
-                synth = new Tone.PolySynth(Tone.Synth, {
-                    oscillator: { type: "triangle" },
-                    envelope: { attack: 0.01, decay: 0.12, sustain: 0.1, release: 0.3 }
-                }).toDestination();
+                synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.01, decay: 0.12, sustain: 0.1, release: 0.3 } }).toDestination();
                 synth.volume.value = -7;
             }
         }
-
-        function toggleSound() {
-            soundOn = !soundOn;
-            document.getElementById('btn-sound').textContent = soundOn ? '🔊' : '🔇';
-        }
-
+        function toggleSound() { soundOn = !soundOn; document.getElementById('btn-sound').textContent = soundOn ? '🔊' : '🔇'; }
         function playSFX(type) {
             if (!soundOn || !synth) return;
             const now = Tone.now();
-            if (type === 'gift') {
-                synth.triggerAttackRelease(["E5", "B5"], "16n", now);
-            } else if (type === 'correct') {
-                synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now);
-            } else if (type === 'wrong' || type === 'hit') {
-                synth.triggerAttackRelease(["A3", "Eb3"], "8n", now);
-            }
+            if (type === 'gift') synth.triggerAttackRelease(["E5", "B5"], "16n", now);
+            else if (type === 'correct') synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now);
+            else if (type === 'wrong' || type === 'hit') synth.triggerAttackRelease(["A3", "Eb3"], "8n", now);
         }
 
         /* ==========================================================================
@@ -796,193 +437,74 @@
            ========================================================================== */
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
-
-        let gameState = 'START'; // START, PLAYING, QUIZ, GAMEOVER
-        let previousStateBeforeLeaderboard = 'START';
-        let animationId = null;
-
-        // État du joueur et statistiques
-        let playerName = "LutinPilote";
-        let score = 0;
-        let combo = 0;
-        let giftsCollected = 0;
-        let giftBank = 0; // Cadeaux disponibles à dépenser dans l'atelier
-        let lives = 3;
-        let speedMultiplier = 1;
-        let turboTimer = 0;
-        let shakeTimer = 0;
-        let invulnTimer = 0; // Courte protection après avoir perdu une vie pour éviter les doubles collisions instantanées
-        let elapsedFrames = 0; // Compteur de temps de la partie (60 images/sec)
+        let gameState = 'START', animationId = null;
+        let playerName = "LutinPilote", score = 0, combo = 0, giftsCollected = 0, giftBank = 0, lives = 3;
+        let speedMultiplier = 1, turboTimer = 0, shakeTimer = 0, invulnTimer = 0, elapsedFrames = 0;
 
         function formatFlightDuration(totalSeconds) {
-            const mins = Math.floor(totalSeconds / 60);
-            const secs = Math.floor(totalSeconds % 60);
-            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(Math.floor(totalSeconds % 60)).padStart(2, '0')}`;
         }
         window.formatFlightDuration = formatFlightDuration;
 
-        // Niveaux d'amélioration du traîneau (1 à 5)
-        const upgrades = {
-            mult: 1,  // Multiplicateur de points
-            speed: 1, // Vitesse du traîneau
-            size: 1   // Taille du traîneau
-        };
+        const upgrades = { mult: 1, speed: 1, size: 1 };
+        const getUpgradeCost = level => level * 2;
+        const getPointMultiplier = () => 1 + (upgrades.mult - 1) * 0.5;
+        const getSleighScale = () => 1 + (upgrades.size - 1) * 0.15;
 
-        function getUpgradeCost(level) {
-            return level * 2;
-        }
-
-        function getPointMultiplier() {
-            return 1 + (upgrades.mult - 1) * 0.5;
-        }
-
-        function getSleighScale() {
-            return 1 + (upgrades.size - 1) * 0.15;
-        }
-
-        const player = {
-            x: 110,
-            y: 200,
-            baseWidth: 130,
-            baseHeight: 54,
-            width: 130,
-            height: 54,
-            vy: 0,
-            baseSpeed: 6.5,
-            speed: 6.5
-        };
-
-        let sleighTrail = [];
-        let stars = [];
-        let snowParticles = [];
-        let roofs = [];
-        let items = [];
-        let floatingTexts = [];
-        let questionPool = [];
-        let spawnCooldown = 40;
-        let pointerTargetY = null;
-
-        const keys = {
-            ArrowUp: false,
-            ArrowDown: false,
-            w: false,
-            s: false
-        };
+        const player = { x: 110, y: 200, baseWidth: 130, baseHeight: 54, width: 130, height: 54, vy: 0, baseSpeed: 6.5, speed: 6.5 };
+        let sleighTrail = [], stars = [], snowParticles = [], roofs = [], items = [], floatingTexts = [], questionPool = [], spawnCooldown = 40, pointerTargetY = null;
+        const keys = { ArrowUp: false, ArrowDown: false, w: false, s: false };
 
         function resizeCanvas() {
-            const container = canvas.parentElement;
-            if (!container) return;
-            canvas.width = Math.max(320, container.clientWidth || window.innerWidth);
-            canvas.height = Math.max(240, container.clientHeight || (window.innerHeight - 64));
+            const c = canvas.parentElement;
+            if (!c) return;
+            canvas.width = Math.max(320, c.clientWidth || window.innerWidth);
+            canvas.height = Math.max(240, c.clientHeight || (window.innerHeight - 64));
         }
+        window.addEventListener('resize', () => { resizeCanvas(); initBackground(); if (gameState !== 'PLAYING') drawScene(); });
 
-        window.addEventListener('resize', () => {
-            resizeCanvas();
-            initBackground();
-            if (gameState !== 'PLAYING') drawScene();
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { if (gameState === 'PLAYING') e.preventDefault(); keys[e.key] = true; }
+            const l = e.key.toLowerCase();
+            if (l === 'w' || l === 'z') keys.w = true;
+            if (l === 's') keys.s = true;
         });
-
-        // Événements clavier (empêche le défilement de la page et gère majuscules/minuscules)
-        window.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                if (gameState === 'PLAYING') e.preventDefault();
-                keys[e.key] = true;
-            }
-            const lower = e.key.toLowerCase();
-            if (lower === 'w' || lower === 'z') keys.w = true;
-            if (lower === 's') keys.s = true;
+        window.addEventListener('keyup', e => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') keys[e.key] = false;
+            const l = e.key.toLowerCase();
+            if (l === 'w' || l === 'z') keys.w = false;
+            if (l === 's') keys.s = false;
         });
+        window.addEventListener('blur', () => { keys.ArrowUp = keys.ArrowDown = keys.w = keys.s = false; pointerTargetY = null; });
 
-        window.addEventListener('keyup', (e) => {
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                keys[e.key] = false;
-            }
-            const lower = e.key.toLowerCase();
-            if (lower === 'w' || lower === 'z') keys.w = false;
-            if (lower === 's') keys.s = false;
-        });
-
-        window.addEventListener('blur', () => {
-            keys.ArrowUp = false;
-            keys.ArrowDown = false;
-            keys.w = false;
-            keys.s = false;
-            pointerTargetY = null;
-        });
-
-        // Contrôles souris / tactile direct sur le canvas (clic, glisser ou toucher)
         function updatePointerTarget(e) {
             if (gameState !== 'PLAYING') return;
-            const rect = canvas.getBoundingClientRect();
-            pointerTargetY = e.clientY - rect.top - player.height / 2;
+            pointerTargetY = e.clientY - canvas.getBoundingClientRect().top - player.height / 2;
         }
+        canvas.addEventListener('pointerdown', updatePointerTarget);
+        canvas.addEventListener('pointermove', e => { if (e.buttons > 0 || e.pointerType === 'touch') updatePointerTarget(e); });
+        canvas.addEventListener('pointerup', () => pointerTargetY = null);
+        canvas.addEventListener('pointercancel', () => pointerTargetY = null);
 
-        canvas.addEventListener('pointerdown', (e) => {
-            updatePointerTarget(e);
-        });
-
-        canvas.addEventListener('pointermove', (e) => {
-            if (e.buttons > 0 || e.pointerType === 'touch') {
-                updatePointerTarget(e);
-            }
-        });
-
-        canvas.addEventListener('pointerup', () => {
-            pointerTargetY = null;
-        });
-
-        canvas.addEventListener('pointercancel', () => {
-            pointerTargetY = null;
-        });
-
-        // Boutons tactiles dédiés
-        const btnUp = document.getElementById('btn-up');
-        const btnDown = document.getElementById('btn-down');
-        btnUp.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.ArrowUp = true; });
-        btnUp.addEventListener('pointerup', () => keys.ArrowUp = false);
-        btnUp.addEventListener('pointerleave', () => keys.ArrowUp = false);
-        btnUp.addEventListener('pointercancel', () => keys.ArrowUp = false);
-        btnDown.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.ArrowDown = true; });
-        btnDown.addEventListener('pointerup', () => keys.ArrowDown = false);
-        btnDown.addEventListener('pointerleave', () => keys.ArrowDown = false);
-        btnDown.addEventListener('pointercancel', () => keys.ArrowDown = false);
+        const btnUp = document.getElementById('btn-up'), btnDown = document.getElementById('btn-down');
+        btnUp.addEventListener('pointerdown', e => { e.preventDefault(); keys.ArrowUp = true; });
+        btnUp.addEventListener('pointerup', btnUp.onpointerleave = btnUp.onpointercancel = () => keys.ArrowUp = false);
+        btnDown.addEventListener('pointerdown', e => { e.preventDefault(); keys.ArrowDown = true; });
+        btnDown.addEventListener('pointerup', btnDown.onpointerleave = btnDown.onpointercancel = () => keys.ArrowDown = false);
 
         function initBackground() {
-            stars = [];
-            for (let i = 0; i < 65; i++) {
-                stars.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * (canvas.height * 0.75),
-                    r: Math.random() * 2 + 0.8,
-                    speed: Math.random() * 0.6 + 0.2
-                });
-            }
-
-            snowParticles = [];
-            for (let i = 0; i < 45; i++) {
-                snowParticles.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    r: Math.random() * 3 + 1.5,
-                    vx: -(Math.random() * 2 + 1.5),
-                    vy: Math.random() * 1.5 + 0.5
-                });
-            }
-
+            stars = Array.from({ length: 65 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height * 0.75, r: Math.random() * 2 + 0.8, speed: Math.random() * 0.6 + 0.2 }));
+            snowParticles = Array.from({ length: 45 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 3 + 1.5, vx: -(Math.random() * 2 + 1.5), vy: Math.random() * 1.5 + 0.5 }));
             roofs = [];
-            let rx = 0;
-            while (rx < canvas.width + 200) {
+            for (let rx = 0; rx < canvas.width + 200;) {
                 const w = Math.random() * 90 + 90;
-                const h = Math.random() * 45 + 45;
-                roofs.push({ x: rx, w: w, h: h, hasTree: Math.random() > 0.5 });
+                roofs.push({ x: rx, w, h: Math.random() * 45 + 45 });
                 rx += w + 12;
             }
         }
 
         function getNextQuestion() {
-            if (questionPool.length === 0) {
-                questionPool = [...frenchQuestions].sort(() => Math.random() - 0.5);
-            }
+            if (!questionPool.length) questionPool = [...frenchQuestions].sort(() => Math.random() - 0.5);
             return questionPool.pop();
         }
 
@@ -990,231 +512,102 @@
             document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
             document.getElementById('hud-score').textContent = Math.floor(score);
             document.getElementById('hud-gifts').textContent = giftBank;
-            const timeEl = document.getElementById('hud-time');
-            if (timeEl) timeEl.textContent = formatFlightDuration(elapsedFrames / 60);
-            const headerBank = document.getElementById('header-bank-gifts');
-            if (headerBank) headerBank.textContent = giftBank;
-
+            document.getElementById('hud-time').textContent = formatFlightDuration(elapsedFrames / 60);
+            document.getElementById('header-bank-gifts').textContent = giftBank;
             const comboBadge = document.getElementById('hud-combo');
             const totalMult = getPointMultiplier() * (combo >= 2 ? (1 + (combo - 1) * 0.25) : 1);
             if (combo >= 2 || upgrades.mult > 1) {
                 comboBadge.textContent = `🔥 x${totalMult.toFixed(1)}`;
                 comboBadge.classList.remove('hidden');
-            } else {
-                comboBadge.classList.add('hidden');
-            }
+            } else comboBadge.classList.add('hidden');
         }
 
         function renderUpgradesUI() {
             document.getElementById('upgrade-bank-display').textContent = giftBank;
-            const headerBank = document.getElementById('header-bank-gifts');
-            if (headerBank) headerBank.textContent = giftBank;
-
-            // Multiplicateur
-            document.getElementById('lvl-mult').textContent = `Niv. ${upgrades.mult} / 5`;
-            document.getElementById('val-mult').textContent = `x${getPointMultiplier().toFixed(1)}`;
-            const btnMult = document.getElementById('btn-buy-mult');
-            if (upgrades.mult >= 5) {
-                btnMult.textContent = "MAX ⭐";
-                btnMult.disabled = true;
-            } else {
-                const cost = getUpgradeCost(upgrades.mult);
-                btnMult.textContent = `Améliorer (${cost} 🎁)`;
-                btnMult.disabled = giftBank < cost;
-            }
-
-            // Vitesse
-            document.getElementById('lvl-speed').textContent = `Niv. ${upgrades.speed} / 5`;
-            document.getElementById('val-speed').textContent = `+${(upgrades.speed - 1) * 20}%`;
-            const btnSpeed = document.getElementById('btn-buy-speed');
-            if (upgrades.speed >= 5) {
-                btnSpeed.textContent = "MAX ⚡";
-                btnSpeed.disabled = true;
-            } else {
-                const cost = getUpgradeCost(upgrades.speed);
-                btnSpeed.textContent = `Améliorer (${cost} 🎁)`;
-                btnSpeed.disabled = giftBank < cost;
-            }
-
-            // Taille du traîneau
-            const sizeLabels = ["Standard", "Grand", "Super", "Méga", "Royal XXL"];
-            document.getElementById('lvl-size').textContent = `Niv. ${upgrades.size} / 5`;
-            document.getElementById('val-size').textContent = sizeLabels[upgrades.size - 1];
-            const btnSize = document.getElementById('btn-buy-size');
-            if (upgrades.size >= 5) {
-                btnSize.textContent = "MAX 🛷";
-                btnSize.disabled = true;
-            } else {
-                const cost = getUpgradeCost(upgrades.size);
-                btnSize.textContent = `Améliorer (${cost} 🎁)`;
-                btnSize.disabled = giftBank < cost;
-            }
+            document.getElementById('header-bank-gifts').textContent = giftBank;
+            const cfg = [
+                ['mult', `x${getPointMultiplier().toFixed(1)}`, "MAX ⭐"],
+                ['speed', `+${(upgrades.speed - 1) * 20}%`, "MAX ⚡"],
+                ['size', ["Standard", "Grand", "Super", "Méga", "Royal XXL"][upgrades.size - 1], "MAX 🛷"]
+            ];
+            cfg.forEach(([k, val, maxTxt]) => {
+                document.getElementById(`lvl-${k}`).textContent = `Niv. ${upgrades[k]} / 5`;
+                document.getElementById(`val-${k}`).textContent = val;
+                const btn = document.getElementById(`btn-buy-${k}`);
+                if (upgrades[k] >= 5) { btn.textContent = maxTxt; btn.disabled = true; }
+                else { const c = getUpgradeCost(upgrades[k]); btn.textContent = `Améliorer (${c} 🎁)`; btn.disabled = giftBank < c; }
+            });
         }
 
-        function openUpgrades() {
-            if (gameState === 'PLAYING') {
-                gameState = 'PAUSED';
-            }
-            renderUpgradesUI();
-            document.getElementById('overlay-upgrades').classList.remove('hidden');
-        }
-
-        function closeUpgrades() {
-            document.getElementById('overlay-upgrades').classList.add('hidden');
-            applyUpgradeStats();
-            if (gameState === 'PAUSED') {
-                gameState = 'PLAYING';
-            } else if (gameState === 'START') {
-                drawScene();
-            }
-        }
-
+        function openUpgrades() { if (gameState === 'PLAYING') gameState = 'PAUSED'; renderUpgradesUI(); document.getElementById('overlay-upgrades').classList.remove('hidden'); }
+        function closeUpgrades() { document.getElementById('overlay-upgrades').classList.add('hidden'); applyUpgradeStats(); if (gameState === 'PAUSED') gameState = 'PLAYING'; else if (gameState === 'START') drawScene(); }
         function buyUpgrade(type) {
-            const currentLvl = upgrades[type];
-            if (currentLvl >= 5) return;
-            const cost = getUpgradeCost(currentLvl);
+            if (upgrades[type] >= 5) return;
+            const cost = getUpgradeCost(upgrades[type]);
             if (giftBank < cost) return;
-
-            giftBank -= cost;
-            upgrades[type]++;
-            playSFX('correct');
-            applyUpgradeStats();
-            renderUpgradesUI();
-            updateHUD();
+            giftBank -= cost; upgrades[type]++; playSFX('correct'); applyUpgradeStats(); renderUpgradesUI(); updateHUD();
         }
-
         function applyUpgradeStats() {
-            const scale = getSleighScale();
-            player.width = player.baseWidth * scale;
-            player.height = player.baseHeight * scale;
+            const s = getSleighScale();
+            player.width = player.baseWidth * s; player.height = player.baseHeight * s;
             player.speed = player.baseSpeed * (1 + (upgrades.speed - 1) * 0.2);
         }
-
-        function addFloatingText(text, x, y, color) {
-            floatingTexts.push({ text, x, y, color, alpha: 1, vy: -1.5 });
-        }
+        function addFloatingText(text, x, y, color) { floatingTexts.push({ text, x, y, color, alpha: 1, vy: -1.5 }); }
 
         async function startGame() {
-            try {
-                await initSound();
-            } catch (e) {
-                console.warn("Audio non initialisé :", e);
-            }
-            resizeCanvas();
-            initBackground();
-            applyUpgradeStats();
+            if (!currentUser) return;
+            try { await initSound(); } catch (e) {}
+            resizeCanvas(); initBackground(); applyUpgradeStats();
+            const inp = document.getElementById('player-name-input');
+            const raw = inp ? inp.value.trim() : '';
+            playerName = raw || currentUser.displayName || `Lutin#${Math.floor(100 + Math.random() * 900)}`;
+            if (inp && !raw) inp.value = playerName;
 
-            const nameInput = document.getElementById('player-name-input');
-            const rawName = nameInput ? nameInput.value.trim() : '';
-            playerName = rawName.length > 0 ? rawName : `Lutin#${Math.floor(100 + Math.random() * 900)}`;
-            if (nameInput && !rawName) nameInput.value = playerName;
-
-            score = 0;
-            combo = 0;
-            giftsCollected = 0;
-            lives = 3;
-            speedMultiplier = 1;
-            turboTimer = 0;
-            shakeTimer = 0;
-            invulnTimer = 0;
-            elapsedFrames = 0;
-            items = [];
-            floatingTexts = [];
-            sleighTrail = [];
-            questionPool = [];
-            pointerTargetY = null;
-            keys.ArrowUp = false;
-            keys.ArrowDown = false;
-            keys.w = false;
-            keys.s = false;
-            player.x = Math.min(110, canvas.width * 0.14);
-            player.y = canvas.height * 0.4;
-
+            score = combo = giftsCollected = turboTimer = shakeTimer = invulnTimer = elapsedFrames = 0;
+            lives = 3; speedMultiplier = 1; items = []; floatingTexts = []; sleighTrail = []; questionPool = []; pointerTargetY = null;
+            keys.ArrowUp = keys.ArrowDown = keys.w = keys.s = false;
+            player.x = Math.min(110, canvas.width * 0.14); player.y = canvas.height * 0.4;
             updateHUD();
 
-            document.getElementById('overlay-start').classList.add('hidden');
-            document.getElementById('overlay-quiz').classList.add('hidden');
-            document.getElementById('overlay-gameover').classList.add('hidden');
-            document.getElementById('overlay-leaderboard').classList.add('hidden');
-            document.getElementById('overlay-upgrades').classList.add('hidden');
-            document.getElementById('hud-start-actions').classList.add('hidden');
+            ['overlay-start', 'overlay-quiz', 'overlay-gameover', 'overlay-leaderboard', 'overlay-upgrades', 'hud-start-actions'].forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById('hud-stats').classList.remove('hidden');
             document.getElementById('touch-controls').classList.remove('hidden');
-
             gameState = 'PLAYING';
-            canvas.focus();
             if (!animationId) gameLoop();
         }
 
-        function openLeaderboard() {
-            if (gameState !== 'LEADERBOARD') {
-                previousStateBeforeLeaderboard = gameState;
-            }
-            if (gameState === 'PLAYING') {
-                gameState = 'PAUSED';
-            }
-            document.getElementById('overlay-leaderboard').classList.remove('hidden');
-        }
-
-        function closeLeaderboard() {
-            document.getElementById('overlay-leaderboard').classList.add('hidden');
-            if (gameState === 'PAUSED') {
-                gameState = 'PLAYING';
-            }
-        }
+        function openLeaderboard() { if (gameState === 'PLAYING') gameState = 'PAUSED'; document.getElementById('overlay-leaderboard').classList.remove('hidden'); }
+        function closeLeaderboard() { document.getElementById('overlay-leaderboard').classList.add('hidden'); if (gameState === 'PAUSED') gameState = 'PLAYING'; }
 
         function triggerQuiz() {
-            gameState = 'QUIZ';
-            playSFX('gift');
+            gameState = 'QUIZ'; playSFX('gift');
             const q = getNextQuestion();
-
             document.getElementById('quiz-tag').textContent = `${q.category} • Français Sec. 1`;
             document.getElementById('quiz-question').innerHTML = q.question;
-
-            const feedback = document.getElementById('quiz-feedback');
-            feedback.classList.add('hidden');
-
+            document.getElementById('quiz-feedback').classList.add('hidden');
             const optionsDiv = document.getElementById('quiz-options');
             optionsDiv.innerHTML = '';
-
-            // Mélanger l'ordre des choix tout en gardant la bonne réponse
-            const indexedOptions = q.options.map((text, idx) => ({
-                text,
-                isCorrect: idx === q.correctIndex
-            })).sort(() => Math.random() - 0.5);
-
-            indexedOptions.forEach(opt => {
+            q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex })).sort(() => Math.random() - 0.5).forEach(opt => {
                 const btn = document.createElement('button');
                 btn.className = "w-full text-left p-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 hover:border-yellow-400 text-white font-bold text-base sm:text-lg transition transform hover:scale-[1.01] cursor-pointer";
                 btn.textContent = opt.text;
                 btn.onclick = () => resolveQuiz(opt.isCorrect, q.explanation, btn, optionsDiv);
                 optionsDiv.appendChild(btn);
             });
-
             document.getElementById('overlay-quiz').classList.remove('hidden');
         }
 
         function resolveQuiz(isCorrect, explanation, clickedBtn, optionsDiv) {
-            const buttons = optionsDiv.querySelectorAll('button');
-            buttons.forEach(b => b.disabled = true);
-
+            optionsDiv.querySelectorAll('button').forEach(b => b.disabled = true);
             const feedback = document.getElementById('quiz-feedback');
             feedback.classList.remove('hidden');
-
             if (isCorrect) {
                 playSFX('correct');
                 clickedBtn.classList.replace('bg-slate-800', 'bg-emerald-600');
                 clickedBtn.classList.replace('border-slate-600', 'border-emerald-300');
-
-                combo++;
-                giftsCollected++;
-                giftBank++;
-                const rawBonus = 500 + (combo - 1) * 150;
-                const bonus = Math.round(rawBonus * getPointMultiplier());
-                score += bonus;
-                turboTimer = 240; // ~4 secondes de turbo bouclier
-                speedMultiplier = Math.min(2.2, speedMultiplier + 0.08);
-
+                combo++; giftsCollected++; giftBank++;
+                const bonus = Math.round((500 + (combo - 1) * 150) * getPointMultiplier());
+                score += bonus; turboTimer = 240; speedMultiplier = Math.min(2.2, speedMultiplier + 0.08);
                 feedback.className = "mt-4 p-3.5 rounded-2xl text-sm sm:text-base font-bold border-2 bg-emerald-950/90 border-emerald-400 text-emerald-200";
                 feedback.innerHTML = `🎉 +${bonus} PTS (x${getPointMultiplier().toFixed(1)}) & +1 🎁 ! ${explanation}`;
                 addFloatingText(`+${bonus} TURBO!`, player.x + 20, player.y - 20, "#facc15");
@@ -1222,413 +615,161 @@
                 playSFX('wrong');
                 clickedBtn.classList.replace('bg-slate-800', 'bg-rose-600');
                 clickedBtn.classList.replace('border-slate-600', 'border-rose-300');
-
                 combo = 0;
                 feedback.className = "mt-4 p-3.5 rounded-2xl text-sm sm:text-base font-bold border-2 bg-rose-950/90 border-rose-400 text-rose-200";
                 feedback.innerHTML = `❄️ Oups ! Pas de bonus cette fois. ${explanation}`;
                 addFloatingText("Combo perdu !", player.x + 20, player.y - 20, "#f87171");
             }
-
             updateHUD();
-
-            setTimeout(() => {
-                document.getElementById('overlay-quiz').classList.add('hidden');
-                if (gameState === 'QUIZ') {
-                    gameState = 'PLAYING';
-                }
-            }, 1900);
+            setTimeout(() => { document.getElementById('overlay-quiz').classList.add('hidden'); if (gameState === 'QUIZ') gameState = 'PLAYING'; }, 1900);
         }
 
         function endGame() {
             gameState = 'GAMEOVER';
-            const finalRoundedScore = Math.floor(score);
-            const durationSec = Math.floor(elapsedFrames / 60);
+            const finalRoundedScore = Math.floor(score), durationSec = Math.floor(elapsedFrames / 60);
             document.getElementById('final-score').textContent = finalRoundedScore;
             document.getElementById('final-time').textContent = formatFlightDuration(durationSec);
             document.getElementById('final-gifts').textContent = giftsCollected;
             document.getElementById('player-rank-banner').classList.add('hidden');
             document.getElementById('overlay-gameover').classList.remove('hidden');
-
-            // Enregistrer et mettre à jour le score et le temps de la partie dans le classement Top 50
-            if (typeof window.savePlayerScoreToDB === 'function') {
-                window.savePlayerScoreToDB(playerName, finalRoundedScore, giftsCollected, durationSec);
-            }
+            window.savePlayerScoreToDB(playerName, finalRoundedScore, giftsCollected, durationSec);
         }
 
         function update() {
             if (gameState !== 'PLAYING') return;
-
             elapsedFrames++;
             if (invulnTimer > 0) invulnTimer--;
+            const effectiveSpeed = speedMultiplier + Math.min(1.4, (elapsedFrames / 3600) * 0.7);
 
-            // Difficulté progressive : la vitesse générale augmente doucement au fil du temps
-            const timeDifficulty = Math.min(1.4, (elapsedFrames / 3600) * 0.7);
-            const effectiveSpeed = speedMultiplier + timeDifficulty;
+            if (keys.ArrowUp || keys.w) { player.y -= player.speed; pointerTargetY = null; }
+            if (keys.ArrowDown || keys.s) { player.y += player.speed; pointerTargetY = null; }
+            if (pointerTargetY !== null) player.y += (pointerTargetY - player.y) * 0.22;
+            player.y = Math.max(15, Math.min(Math.max(40, canvas.height - 95), player.y));
 
-            // Déplacement vertical du traîneau (clavier ou pointeur)
-            if (keys.ArrowUp || keys.w) {
-                player.y -= player.speed;
-                pointerTargetY = null;
-            }
-            if (keys.ArrowDown || keys.s) {
-                player.y += player.speed;
-                pointerTargetY = null;
-            }
-            if (pointerTargetY !== null) {
-                player.y += (pointerTargetY - player.y) * 0.22;
-            }
-
-            const maxY = Math.max(40, canvas.height - 95);
-            if (player.y < 15) player.y = 15;
-            if (player.y > maxY) player.y = maxY;
-
-            // Traînée magique derrière les patins
-            sleighTrail.push({
-                x: player.x + 12,
-                y: player.y + player.height * 0.8,
-                alpha: 0.9,
-                r: (turboTimer > 0 ? 5 : 3) * getSleighScale()
-            });
+            sleighTrail.push({ x: player.x + 12, y: player.y + player.height * 0.8, alpha: 0.9, r: (turboTimer > 0 ? 5 : 3) * getSleighScale() });
             for (let i = sleighTrail.length - 1; i >= 0; i--) {
-                sleighTrail[i].x -= 4.5;
-                sleighTrail[i].alpha -= 0.045;
+                sleighTrail[i].x -= 4.5; sleighTrail[i].alpha -= 0.045;
                 if (sleighTrail[i].alpha <= 0) sleighTrail.splice(i, 1);
             }
 
-            // Points de distance continus (avec multiplicateur d'amélioration)
             score += (turboTimer > 0 ? 3 : 1) * getPointMultiplier();
             if (turboTimer > 0) turboTimer--;
             if (shakeTimer > 0) shakeTimer--;
 
-            // Apparition progressive : de plus en plus de nuages d'orage et de moins en moins de cadeaux
-            spawnCooldown--;
-            if (spawnCooldown <= 0) {
-                const progressRatio = Math.min(1, elapsedFrames / 5400); // Atteint la difficulté maximale après 90 secondes
-                const giftProbability = Math.max(0.14, 0.45 - progressRatio * 0.31); // Passe de 45% de cadeaux à 14%
-                const isGift = Math.random() < giftProbability;
-                const spawnY = Math.random() * (canvas.height - 145) + 30;
-                items.push({
-                    type: isGift ? 'gift' : 'storm',
-                    x: canvas.width + 50,
-                    y: spawnY,
-                    size: isGift ? 36 : 44,
-                    vx: (isGift ? 5.2 : 6.4) * effectiveSpeed * (turboTimer > 0 ? 1.25 : 1)
-                });
+            if (--spawnCooldown <= 0) {
+                const giftProb = Math.max(0.14, 0.45 - Math.min(1, elapsedFrames / 5400) * 0.31);
+                const isGift = Math.random() < giftProb;
+                items.push({ type: isGift ? 'gift' : 'storm', x: canvas.width + 50, y: Math.random() * (canvas.height - 145) + 30, size: isGift ? 36 : 44, vx: (isGift ? 5.2 : 6.4) * effectiveSpeed * (turboTimer > 0 ? 1.25 : 1) });
                 spawnCooldown = Math.max(24, Math.floor(82 / effectiveSpeed));
             }
 
-            // Mise à jour des objets et collisions
             for (let i = items.length - 1; i >= 0; i--) {
-                const it = items[i];
-                it.x -= it.vx;
-
-                // Boîte de collision adaptée à la taille du traîneau (plus généreuse pour les cadeaux)
-                const giftMagnet = it.type === 'gift' ? (upgrades.size - 1) * 14 : 0;
-                const hit =
-                    player.x - giftMagnet < it.x + it.size * 0.7 &&
-                    player.x + player.width + giftMagnet > it.x - it.size * 0.4 &&
-                    player.y - giftMagnet < it.y + it.size * 0.7 &&
-                    player.y + player.height + giftMagnet > it.y - it.size * 0.4;
-
+                const it = items[i]; it.x -= it.vx;
+                const mag = it.type === 'gift' ? (upgrades.size - 1) * 14 : 0;
+                const hit = player.x - mag < it.x + it.size * 0.7 && player.x + player.width + mag > it.x - it.size * 0.4 && player.y - mag < it.y + it.size * 0.7 && player.y + player.height + mag > it.y - it.size * 0.4;
                 if (hit) {
                     items.splice(i, 1);
-                    if (it.type === 'gift') {
-                        triggerQuiz();
-                        return;
-                    } else if (invulnTimer <= 0) {
-                        // Chaque nuage d'orage retire systématiquement 1 vie sur 3
-                        lives--;
-                        combo = 0;
-                        turboTimer = 0;
-                        shakeTimer = 18;
-                        invulnTimer = 45;
-                        playSFX('hit');
+                    if (it.type === 'gift') { triggerQuiz(); return; }
+                    if (invulnTimer <= 0) {
+                        lives--; combo = 0; turboTimer = 0; shakeTimer = 18; invulnTimer = 45; playSFX('hit');
                         addFloatingText(`⛈️ -1 VIE ! (${Math.max(0, lives)}/3)`, player.x + 20, player.y - 15, "#ef4444");
                         updateHUD();
-                        if (lives <= 0) {
-                            endGame();
-                            return;
-                        }
+                        if (lives <= 0) { endGame(); return; }
                     }
-                } else if (it.x < -80) {
-                    items.splice(i, 1);
-                }
+                } else if (it.x < -80) items.splice(i, 1);
             }
 
-            // Textes flottants
             for (let i = floatingTexts.length - 1; i >= 0; i--) {
-                const ft = floatingTexts[i];
-                ft.y += ft.vy;
-                ft.alpha -= 0.022;
-                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+                floatingTexts[i].y += floatingTexts[i].vy; floatingTexts[i].alpha -= 0.022;
+                if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
             }
 
-            // Défilement des toits enneigés
             const groundSpeed = 3.5 * effectiveSpeed * (turboTimer > 0 ? 1.3 : 1);
-            roofs.forEach(r => {
-                r.x -= groundSpeed;
-                if (r.x + r.w < -20) {
-                    const maxX = Math.max(...roofs.map(rf => rf.x + rf.w));
-                    r.x = maxX + 12;
-                }
-            });
-
+            roofs.forEach(r => { r.x -= groundSpeed; if (r.x + r.w < -20) r.x = Math.max(...roofs.map(rf => rf.x + rf.w)) + 12; });
             updateHUD();
         }
 
         function drawScene() {
-            // Ciel étoilé nocturne
             const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-            skyGrad.addColorStop(0, '#020617');
-            skyGrad.addColorStop(0.65, '#0f172a');
-            skyGrad.addColorStop(1, '#1e1b4b');
-            ctx.fillStyle = skyGrad;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            skyGrad.addColorStop(0, '#020617'); skyGrad.addColorStop(0.65, '#0f172a'); skyGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Lune brillante
-            ctx.fillStyle = '#fef9c3';
-            ctx.beginPath();
-            ctx.arc(canvas.width - 110, 75, 34, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Étoiles
+            ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(canvas.width - 110, 75, 34, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#ffffff';
-            stars.forEach(s => {
-                s.x -= s.speed;
-                if (s.x < 0) s.x = canvas.width;
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                ctx.fill();
-            });
+            stars.forEach(s => { s.x -= s.speed; if (s.x < 0) s.x = canvas.width; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); });
 
-            // Toits enneigés en bas
             roofs.forEach(r => {
                 const topY = canvas.height - r.h;
-                ctx.fillStyle = '#1e293b';
-                ctx.fillRect(r.x, topY, r.w, r.h);
-
-                // Neige sur le toit
-                ctx.fillStyle = '#f8fafc';
-                ctx.beginPath();
-                ctx.roundRect(r.x - 4, topY - 6, r.w + 8, 14, 7);
-                ctx.fill();
-
-                // Fenêtres illuminées
-                ctx.fillStyle = '#facc15';
-                ctx.fillRect(r.x + 18, topY + 16, 14, 14);
-                if (r.w > 115) {
-                    ctx.fillRect(r.x + 52, topY + 16, 14, 14);
-                }
+                ctx.fillStyle = '#1e293b'; ctx.fillRect(r.x, topY, r.w, r.h);
+                ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.roundRect(r.x - 4, topY - 6, r.w + 8, 14, 7); ctx.fill();
+                ctx.fillStyle = '#facc15'; ctx.fillRect(r.x + 18, topY + 16, 14, 14);
+                if (r.w > 115) ctx.fillRect(r.x + 52, topY + 16, 14, 14);
             });
 
-            // Cadeaux dorés et nuages d'orage
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             items.forEach(it => {
                 if (it.type === 'gift') {
-                    // Halo doré autour du cadeau
-                    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-                    ctx.beginPath();
-                    ctx.arc(it.x, it.y, it.size * 0.8, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.font = `${it.size}px serif`;
-                    ctx.fillText('🎁', it.x, it.y);
-                } else {
-                    ctx.font = `${it.size}px serif`;
-                    ctx.fillText('⛈️', it.x, it.y);
-                }
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)'; ctx.beginPath(); ctx.arc(it.x, it.y, it.size * 0.8, 0, Math.PI * 2); ctx.fill();
+                    ctx.font = `${it.size}px serif`; ctx.fillText('🎁', it.x, it.y);
+                } else { ctx.font = `${it.size}px serif`; ctx.fillText('⛈️', it.x, it.y); }
             });
 
-            // Traînée magique dorée derrière le traîneau
-            sleighTrail.forEach(pt => {
-                ctx.globalAlpha = Math.max(0, pt.alpha);
-                ctx.fillStyle = turboTimer > 0 ? '#38bdf8' : '#fde047';
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-                ctx.fill();
-            });
+            sleighTrail.forEach(pt => { ctx.globalAlpha = Math.max(0, pt.alpha); ctx.fillStyle = turboTimer > 0 ? '#38bdf8' : '#fde047'; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); });
             ctx.globalAlpha = 1;
-
-            // Dessin personnalisé du Super Traîneau du Père Noël + Renne
             drawCustomSleigh();
 
-            // Flocons de neige
             ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-            snowParticles.forEach(p => {
-                p.x += p.vx;
-                p.y += p.vy;
-                if (p.x < 0) p.x = canvas.width;
-                if (p.y > canvas.height) p.y = 0;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                ctx.fill();
-            });
+            snowParticles.forEach(p => { p.x += p.vx; p.y += p.vy; if (p.x < 0) p.x = canvas.width; if (p.y > canvas.height) p.y = 0; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
 
-            // Textes flottants (+points / alertes)
             ctx.font = 'bold 18px Fredoka, sans-serif';
-            floatingTexts.forEach(ft => {
-                ctx.globalAlpha = Math.max(0, ft.alpha);
-                ctx.fillStyle = ft.color;
-                ctx.fillText(ft.text, ft.x, ft.y);
-            });
+            floatingTexts.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.alpha); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
             ctx.globalAlpha = 1;
         }
 
         function drawCustomSleigh() {
             const scale = getSleighScale();
-            const cx = player.x + player.width * 0.42;
-            const cy = player.y + player.height * 0.52;
-
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.scale(scale, scale);
-
-            // Aura bouclier Turbo doré
+            ctx.save(); ctx.translate(player.x + player.width * 0.42, player.y + player.height * 0.52); ctx.scale(scale, scale);
             if (turboTimer > 0) {
-                ctx.strokeStyle = '#facc15';
-                ctx.lineWidth = 3.5;
-                ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
-                ctx.beginPath();
-                ctx.ellipse(18, 0, 78, 36, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+                ctx.beginPath(); ctx.ellipse(18, 0, 78, 36, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             }
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, -2); ctx.lineTo(58, -4); ctx.stroke();
 
-            // Rênes dorées reliant le traîneau au renne
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(22, -2);
-            ctx.lineTo(58, -4);
-            ctx.stroke();
-
-            // Renne Rudolphe à l'avant
-            ctx.save();
-            ctx.translate(64, -2);
-            // Corps du renne
-            ctx.fillStyle = '#92400e';
-            ctx.beginPath();
-            ctx.ellipse(0, 2, 13, 7, -0.1, 0, Math.PI * 2);
-            ctx.fill();
-            // Tête et cou
-            ctx.beginPath();
-            ctx.ellipse(11, -6, 7, 5, 0.2, 0, Math.PI * 2);
-            ctx.fill();
-            // Bois du renne
-            ctx.strokeStyle = '#fde68a';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(9, -10);
-            ctx.lineTo(6, -18);
-            ctx.moveTo(7, -14);
-            ctx.lineTo(12, -16);
-            ctx.stroke();
-            // Nez rouge lumineux de Rudolphe
-            ctx.fillStyle = '#ef4444';
-            ctx.shadowColor = '#ef4444';
-            ctx.shadowBlur = 10;
-            ctx.beginPath();
-            ctx.arc(18, -6, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.shadowBlur = 0;
+            ctx.save(); ctx.translate(64, -2);
+            ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.ellipse(0, 2, 13, 7, -0.1, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(11, -6, 7, 5, 0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9, -10); ctx.lineTo(6, -18); ctx.moveTo(7, -14); ctx.lineTo(12, -16); ctx.stroke();
+            ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(18, -6, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
             ctx.restore();
 
-            // Hotte remplie de cadeaux à l'arrière
-            ctx.fillStyle = '#7f1d1d';
-            ctx.beginPath();
-            ctx.arc(-22, -8, 15, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#22c55e';
-            ctx.fillRect(-30, -22, 10, 10);
-            ctx.fillStyle = '#38bdf8';
-            ctx.fillRect(-19, -24, 9, 11);
+            ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.arc(-22, -8, 15, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(-30, -22, 10, 10); ctx.fillStyle = '#38bdf8'; ctx.fillRect(-19, -24, 9, 11);
 
-            // Père Noël
-            ctx.fillStyle = '#dc2626';
-            ctx.beginPath();
-            ctx.arc(-4, -8, 10, 0, Math.PI * 2);
-            ctx.fill();
-            // Visage et barbe
-            ctx.fillStyle = '#fed7aa';
-            ctx.beginPath();
-            ctx.arc(-3, -18, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(-1, -15, 5.5, 0, Math.PI);
-            ctx.fill();
-            // Bonnet rouge
-            ctx.fillStyle = '#dc2626';
-            ctx.beginPath();
-            ctx.moveTo(-9, -20);
-            ctx.lineTo(3, -20);
-            ctx.lineTo(-11, -28);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(-12, -28, 2.5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(-4, -8, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(-3, -18, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-1, -15, 5.5, 0, Math.PI); ctx.fill();
+            ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(-9, -20); ctx.lineTo(3, -20); ctx.lineTo(-11, -28); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-12, -28, 2.5, 0, Math.PI * 2); ctx.fill();
 
-            // Carrosserie rouge et or du traîneau
-            ctx.fillStyle = '#dc2626';
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(-36, -6);
-            ctx.quadraticCurveTo(-38, 14, -15, 14);
-            ctx.lineTo(24, 14);
-            ctx.quadraticCurveTo(36, 14, 34, 0);
-            ctx.lineTo(14, 0);
-            ctx.lineTo(4, -8);
-            ctx.lineTo(-36, -6);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
+            ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(-36, -6); ctx.quadraticCurveTo(-38, 14, -15, 14); ctx.lineTo(24, 14); ctx.quadraticCurveTo(36, 14, 34, 0); ctx.lineTo(14, 0); ctx.lineTo(4, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // Patins dorés recourbés
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 3.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(-34, 21);
-            ctx.lineTo(32, 21);
-            ctx.quadraticCurveTo(43, 21, 41, 11);
-            ctx.stroke();
-
-            // Montants des patins
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(-18, 14);
-            ctx.lineTo(-18, 21);
-            ctx.moveTo(16, 14);
-            ctx.lineTo(16, 21);
-            ctx.stroke();
-
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-34, 21); ctx.lineTo(32, 21); ctx.quadraticCurveTo(43, 21, 41, 11); ctx.stroke();
+            ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-18, 14); ctx.lineTo(-18, 21); ctx.moveTo(16, 14); ctx.lineTo(16, 21); ctx.stroke();
             ctx.restore();
         }
 
         function gameLoop() {
             update();
-
             ctx.save();
-            if (shakeTimer > 0) {
-                const dx = (Math.random() - 0.5) * 10;
-                const dy = (Math.random() - 0.5) * 10;
-                ctx.translate(dx, dy);
-            }
+            if (shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
             drawScene();
             ctx.restore();
-
             animationId = requestAnimationFrame(gameLoop);
         }
 
-        window.onload = function() {
-            resizeCanvas();
-            initBackground();
-            drawScene();
-        };
+        window.onload = () => { resizeCanvas(); initBackground(); drawScene(); };
     </script>
 </body>
 </html>

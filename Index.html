@@ -505,11 +505,15 @@
             }
         };
 
-        function escapeHTML(str) {
-            return String(str).replace(/[&<>"']/g, m => ({
-                '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-            }[m]));
-        }
+function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        if (m === '"') return '&quot;';
+        return '&#39;';
+    });
+}
 
         function renderLeaderboardUI() {
             const listEl = document.getElementById('leaderboard-list');

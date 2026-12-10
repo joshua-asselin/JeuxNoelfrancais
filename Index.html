@@ -318,9 +318,14 @@
                             <span class="text-xs text-slate-400 font-bold">Mis à jour en direct selon les points des joueurs</span>
                         </div>
                     </div>
-                    <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
-                        ✕
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="refreshLeaderboardNow()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs px-3 py-1.5 rounded-xl border border-amber-400/50 cursor-pointer">
+                            Actualiser
+                        </button>
+                        <button onclick="closeLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
+                            ✕
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Tableau défilant des 50 meilleures places -->
@@ -343,7 +348,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyA49wYJTZ1UOpGY4BwpGKogfWzTrheg-a0",
@@ -358,7 +363,7 @@
         const COLLECTION_NAME = "classement_jeu2";
 
         const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        const db = initializeFirestore(app, { experimentalForceLongPolling: true });
         const auth = getAuth(app);
         let currentUser = null;
         let top50Players = [];
@@ -393,14 +398,12 @@
             signOut(auth);
         };
 
-        // Gérer le retour si signInWithRedirect a été utilisé
         getRedirectResult(auth).catch((err) => {
             const statusEl = document.getElementById('gate-status');
             if (statusEl) statusEl.textContent = "Erreur retour Google : " + err.message;
         });
 
-        // Écoute immédiate du classement
-        onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
+        function applySnapshotEntries(snapshot) {
             const allEntries = [];
             snapshot.forEach((docSnap) => {
                 allEntries.push({ id: docSnap.id, ...docSnap.data() });
@@ -413,8 +416,31 @@
 
             top50Players = allEntries.slice(0, 50);
             renderLeaderboardUI();
+        }
+
+        window.refreshLeaderboardNow = async function() {
+            const listEl = document.getElementById('leaderboard-list');
+            try {
+                const snap = await getDocs(collection(db, COLLECTION_NAME));
+                applySnapshotEntries(snap);
+            } catch (error) {
+                console.error("Erreur de lecture du classement :", error);
+                if (listEl) {
+                    listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur Firestore (${escapeHTML(error.code || 'erreur')}) : ${escapeHTML(error.message)}</div>`;
+                }
+            }
+        };
+
+        // Chargement initial immédiat + écoute en temps réel
+        window.refreshLeaderboardNow();
+        onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
+            applySnapshotEntries(snapshot);
         }, (error) => {
-            console.error("Erreur de lecture du classement :", error);
+            console.error("Erreur temps réel du classement :", error);
+            const listEl = document.getElementById('leaderboard-list');
+            if (listEl && top50Players.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-rose-400 py-8 font-bold">Erreur Firestore (${escapeHTML(error.code || 'erreur')}) : ${escapeHTML(error.message)}</div>`;
+            }
         });
 
         // Vérification de la connexion Google obligatoire
@@ -436,6 +462,7 @@
                 if (nameInput && !nameInput.value) {
                     nameInput.value = googleName.slice(0, 18);
                 }
+                window.refreshLeaderboardNow();
             } else {
                 if (gate) gate.classList.remove('hidden');
                 if (pill) {
@@ -458,21 +485,23 @@
                     return;
                 }
 
+                if (statusEl) statusEl.textContent = "Enregistrement du score...";
+
                 const uid = currentUser.uid;
                 const playerDocRef = doc(db, COLLECTION_NAME, uid);
                 const existingSnap = await getDoc(playerDocRef);
 
-                let bestScore = finalScore;
-                let bestGifts = finalGifts;
-                let bestDuration = finalDurationSec;
+                let bestScore = Number(finalScore) || 0;
+                let bestGifts = Number(finalGifts) || 0;
+                let bestDuration = Number(finalDurationSec) || 0;
                 let isNewRecord = true;
 
                 if (existingSnap.exists()) {
                     const prev = existingSnap.data();
-                    if ((prev.score || 0) >= finalScore) {
+                    if ((prev.score || 0) >= bestScore) {
                         bestScore = prev.score;
-                        bestGifts = prev.gifts || finalGifts;
-                        bestDuration = prev.durationSec !== undefined ? prev.durationSec : finalDurationSec;
+                        bestGifts = prev.gifts || bestGifts;
+                        bestDuration = prev.durationSec !== undefined ? prev.durationSec : bestDuration;
                         isNewRecord = false;
                     }
                 }
@@ -486,34 +515,34 @@
                     updated: Date.now()
                 }, { merge: true });
 
+                await window.refreshLeaderboardNow();
+
                 if (statusEl) {
                     statusEl.textContent = isNewRecord
                         ? `🎉 Nouveau record enregistré pour ${playerName} !`
                         : `✅ Score enregistré (ton record reste ${bestScore} pts).`;
                 }
 
-                setTimeout(() => {
-                    const rankIndex = top50Players.findIndex(p => p.id === uid);
-                    if (rankIndex !== -1 && rankBanner && rankVal) {
-                        rankVal.textContent = `#${rankIndex + 1} sur 50`;
-                        rankBanner.classList.remove('hidden');
-                    }
-                }, 400);
+                const rankIndex = top50Players.findIndex(p => p.id === uid);
+                if (rankIndex !== -1 && rankBanner && rankVal) {
+                    rankVal.textContent = `#${rankIndex + 1} sur 50`;
+                    rankBanner.classList.remove('hidden');
+                }
             } catch (err) {
                 console.error("Erreur lors de la sauvegarde du score :", err);
-                if (statusEl) statusEl.textContent = "Impossible de mettre à jour le classement : " + err.message;
+                if (statusEl) statusEl.textContent = "Erreur sauvegarde (" + (err.code || "firestore") + ") : " + err.message;
             }
         };
 
-function escapeHTML(str) {
-    return String(str).replace(/[&<>"']/g, function(m) {
-        if (m === '&') return '&amp;';
-        if (m === '<') return '&lt;';
-        if (m === '>') return '&gt;';
-        if (m === '"') return '&quot;';
-        return '&#39;';
-    });
-}
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, function(m) {
+                if (m === '&') return '&';
+                if (m === '<') return '<';
+                if (m === '>') return '>';
+                if (m === '"') return '"';
+                return ''';
+            });
+        }
 
         function renderLeaderboardUI() {
             const listEl = document.getElementById('leaderboard-list');
@@ -1057,6 +1086,9 @@ function escapeHTML(str) {
                 gameState = 'PAUSED';
             }
             document.getElementById('overlay-leaderboard').classList.remove('hidden');
+            if (typeof window.refreshLeaderboardNow === 'function') {
+                window.refreshLeaderboardNow();
+            }
         }
 
         function closeLeaderboard() {

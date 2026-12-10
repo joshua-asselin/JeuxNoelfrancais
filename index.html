@@ -533,11 +533,11 @@
 
         function escapeHTML(str) {
             return String(str).replace(/[&<>"']/g, function(m) {
-                if (m === '&') return '&';
-                if (m === '<') return '<';
-                if (m === '>') return '>';
-                if (m === '"') return '"';
-                return ''';
+                if (m === '&') return String.fromCharCode(38) + 'amp;';
+                if (m === '<') return String.fromCharCode(38) + 'lt;';
+                if (m === '>') return String.fromCharCode(38) + 'gt;';
+                if (m === '"') return String.fromCharCode(38) + 'quot;';
+                return String.fromCharCode(38) + '#39;';
             });
         }
 
